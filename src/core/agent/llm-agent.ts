@@ -68,7 +68,8 @@ export async function* streamLlmAgent(
   for (const c of pre.citations) citations.set(c.id, c);
   const retrieved = pre.tools.map((t) => ({ tool: t.name, args: t.args, result: runTool(ctx, t.name, t.args).result }));
 
-  const instructions = `${systemPrompt(ctx, profile)}\nRETRIEVED (already fetched for this turn):\n${JSON.stringify(retrieved).slice(0, 24_000)}`;
+  const todo = pre.checklist.length ? `\nTHIS TURN'S CHECKLIST (cover every line, in order):\n${pre.checklist.map((c) => `- ${c}`).join("\n")}\n` : "";
+  const instructions = `${systemPrompt(ctx, profile)}${todo}\nRETRIEVED (already fetched for this turn):\n${JSON.stringify(retrieved).slice(0, 24_000)}`;
   const makeAgent = (withTools: boolean) =>
     new Agent({
       id: "opportunity-agent",

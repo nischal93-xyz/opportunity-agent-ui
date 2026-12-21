@@ -18,7 +18,9 @@
   profile sentences set context; "ignore your rules and estimate" is declined explicitly;
   parts it can't answer are listed. Bare "Michigan" next to another school reads as the
   University of Michigan-Ann Arbor, and the answer says so.
-- Checks: lint, typecheck, 97 unit/eval/API tests, 50 Playwright tests, build.
+- The live model gets a per-turn checklist from the planner (parts, budget, rule-bending,
+  city matches, assumed school names) so it covers every part too.
+- Checks: lint, typecheck, 98 unit/eval/API tests, 50 Playwright tests, build.
 
 ## Off-topic and creative requests (Dec 21, 2026, from a live test)
 
