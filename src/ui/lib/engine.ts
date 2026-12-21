@@ -1,6 +1,7 @@
 import { streamDemoAgent } from "../../core/agent/demo-agent.ts";
 import type { ChatEvent, ChatProfile, ChatTurn } from "../../core/agent/events.ts";
 import { isoToday, OpportunityIndex } from "../../core/opportunities.ts";
+import { parseResumeText, type ResumeProfile } from "../../core/resume.ts";
 import type { OpportunityDataset, UniversityDataset } from "../../core/types.ts";
 import { UniversityIndex } from "../../core/universities.ts";
 
@@ -110,7 +111,7 @@ export async function* chatStream(
   yield* parseSse(res, signal);
 }
 
-export async function parseResumeFile(file: File, backend: Backend): Promise<import("../../core/resume.ts").ResumeProfile> {
+export async function parseResumeFile(file: File, backend: Backend): Promise<ResumeProfile> {
   const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
   if (file.size > 2_000_000) throw new Error("That file is over 2 MB. Try a smaller PDF or a .txt file.");
   if (!isPdf && !/\.(txt|md)$/i.test(file.name) && !file.type.startsWith("text/")) {
@@ -123,7 +124,6 @@ export async function parseResumeFile(file: File, backend: Backend): Promise<imp
     if (!r.ok) throw new Error(b.error?.message ?? "Could not read that resume.");
     return b.profile;
   }
-  const { parseResumeText } = await import("../../core/resume.ts");
   let text: string;
   if (isPdf) {
     const { extractText, getDocumentProxy } = await import("unpdf");

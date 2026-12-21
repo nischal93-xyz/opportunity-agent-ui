@@ -25,6 +25,11 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), localApi()],
   build: {
     target: "es2022",
+    // Two chunks are big on purpose and both load lazily, never on first paint:
+    // the 1,385-university snapshot (about 225 KB gzipped, fetched when the browser
+    // is idle for the palette, Explorer and serverless fallback) and pdf.js (only when
+    // a PDF resume is read in the browser). The first paint is about 120 KB gzipped.
+    chunkSizeWarningLimit: 1500,
     rollupOptions: {
       output: {
         manualChunks(id) {

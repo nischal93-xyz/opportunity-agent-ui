@@ -80,22 +80,22 @@ function UniversityTable({ data, onOpen }: { data: LocalData; onOpen: (c: Citati
   const input = "rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-sm outline-none focus:border-[var(--accent)]";
   return (
     <div className="mt-5">
-      <div className="grid gap-2 sm:grid-cols-[1fr_auto_auto_auto_auto]">
-        <label className={`${input} flex items-center gap-2`}>
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]">
+        <label className={`${input} flex min-w-0 items-center gap-2 sm:col-span-2 lg:col-span-1`}>
           <Search size={14} className="text-[var(--faint)]" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, nickname or city" className="flex-1 bg-transparent outline-none" aria-label="Search universities" data-testid="explorer-search" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, nickname or city" className="min-w-0 flex-1 bg-transparent outline-none" aria-label="Search universities" data-testid="explorer-search" />
         </label>
-        <select className={input} value={state} onChange={(e) => setState(e.target.value)} aria-label="State">
+        <select className={`${input} min-w-0`} value={state} onChange={(e) => setState(e.target.value)} aria-label="State">
           <option value="">All states</option>
           {Object.entries(STATES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
-        <select className={input} value={control} onChange={(e) => setControl(e.target.value)} aria-label="Type">
+        <select className={`${input} min-w-0`} value={control} onChange={(e) => setControl(e.target.value)} aria-label="Type">
           <option value="">Public + private</option>
           <option value="public">Public</option>
           <option value="private_nonprofit">Private nonprofit</option>
         </select>
-        <input className={`${input} w-full sm:w-36`} value={max} onChange={(e) => setMax(e.target.value.replace(/\D/g, ""))} placeholder="Max tuition $" inputMode="numeric" aria-label="Maximum tuition" />
-        <select className={input} value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label="Sort">
+        <input className={`${input} w-full min-w-0`} value={max} onChange={(e) => setMax(e.target.value.replace(/\D/g, ""))} placeholder="Max tuition $" inputMode="numeric" aria-label="Maximum tuition" />
+        <select className={`${input} min-w-0`} value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label="Sort">
           <option value="size">Largest</option>
           <option value="tuition">Lowest tuition</option>
           <option value="net_price">Lowest net price</option>
@@ -167,7 +167,7 @@ function OpportunityList({ data, type, onOpen, international }: { data: LocalDat
       <div className="mt-4 grid gap-3 md:grid-cols-2">
         {list.length === 0 && <p className="text-sm text-[var(--faint)]">Nothing verified matches these filters yet.</p>}
         {list.map((o) => (
-          <button key={o.id} onClick={() => onOpen(opportunityCitation(o))} className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 text-left transition hover:-translate-y-0.5 hover:border-[var(--accent)]">
+          <button key={o.id} onClick={() => onOpen(opportunityCitation(o))} className="flex flex-col items-stretch justify-start rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 text-left transition hover:-translate-y-0.5 hover:border-[var(--accent)]">
             <div className={`font-mono text-[0.65rem] uppercase tracking-[0.14em] ${tone[o.status]}`}>{statusLabel(o)}</div>
             <div className="mt-1.5 font-medium text-[var(--fg-strong)]">{o.title}</div>
             <div className="mt-0.5 text-xs text-[var(--muted)]">{o.organization}</div>

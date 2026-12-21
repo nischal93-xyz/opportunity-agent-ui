@@ -187,3 +187,20 @@ See `docs/architecture.md`. Short version:
   `--repeat-each 3`. Visual check done on screenshots in light, dark and mobile.
 - Bug found by e2e: pressing Ctrl+K before the app mounted did nothing; tests now wait
   for the empty state, which is how a user sees it too.
+
+## Slice 7: Instant Explorer and polish
+
+- Instant Explorer (sidebar "Explore" or the palette) browses the data with no chat and
+  no server: universities table with search, state, control, max tuition (in-state or
+  out-of-state) and 8 sorts; opportunity cards by type with "international only" and
+  "show closed" toggles. Every row opens the same source drawer as a citation.
+- Bundle: first paint is about 120 KB gzipped (app + React). The university snapshot
+  (225 KB gzipped) loads on idle as its own chunk; pdf.js loads only when a PDF resume
+  is read in the browser; palette, Explorer and profile dialog are lazy. Raised the chunk
+  warning limit with a comment explaining why the two big chunks are fine.
+- Fixed: the `resume.ts` dynamic import that could never split (it is already in the
+  main chunk via the planner); the Explorer filter row overflowing at 1360px; opportunity
+  cards centring their text vertically.
+- Skeletons for lazy panels, the Explorer while data loads, and the first token of an
+  answer. A top-level error boundary shows a calm "reload" card instead of a blank page.
+- Checks: typecheck, lint, 61 unit/eval/API tests, 8 Playwright tests (desktop + mobile).

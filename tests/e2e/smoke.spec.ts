@@ -60,3 +60,16 @@ test("trap question says the data is missing instead of guessing", async ({ page
   const answer = page.getByTestId("assistant-message").last();
   await expect(answer).toContainText(/isn't in my verified|not in my|don't have/i, { timeout: 20_000 });
 });
+
+test("instant explorer filters universities without the chat", async ({ page, isMobile }) => {
+  const errors = trackErrors(page);
+  await page.goto("/");
+  await expect(page.getByTestId("starter")).toHaveCount(4);
+  if (isMobile) await page.getByRole("button", { name: "Open sidebar" }).click();
+  await page.getByTestId("explore-universities").click();
+  await expect(page.getByTestId("explorer-count")).toContainText("1,385");
+  await page.getByTestId("explorer-search").fill("toledo");
+  await expect(page.getByTestId("explorer")).toContainText("University of Toledo");
+  await expect(page.getByTestId("explorer-count")).not.toContainText("1,385");
+  expect(errors).toEqual([]);
+});
