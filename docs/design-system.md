@@ -24,7 +24,7 @@ To add a component, use the CLI from a machine with network access
 `apps/v4/registry/new-york-v4/ui/` in the shadcn/ui repo. Don't restyle primitives in
 place; pass `className` at the call site instead.
 
-Primitives in use: Alert, Badge, Button, Card, Checkbox, Command (cmdk), Dialog,
+Primitives in use: Alert, Badge, Button, Card, Command (cmdk), Dialog,
 DropdownMenu, Input, Kbd, Label, ScrollArea, Select, Separator, Sheet, Skeleton,
 Switch, Table, Tabs, Textarea, Tooltip.
 
@@ -41,7 +41,11 @@ Stock shadcn/ui zinc values, light and dark, unchanged. The whole palette is
 | `--success` | `oklch(0.527 0.137 150)` | `oklch(0.765 0.177 163)` | "facts checked against sources", Open status |
 | `--warning` | `oklch(0.555 0.163 49)` | `oklch(0.828 0.189 84)` | Closing soon, citizenship notes, unverified claims |
 
-Both pass WCAG AA (4.5:1) as text on `background` and `card` in their mode.
+Both pass WCAG AA (4.5:1) as text on `background` and `card` in their mode; the axe
+scan in `tests/e2e/a11y.spec.ts` checks every page in light and dark.
+
+One call-site adjustment: keyboard hints (`Kbd`) sit on `bg-background` with a border,
+because stock `Kbd` text on the sidebar's muted surface measured 4.39:1.
 
 ## Typography
 
@@ -86,7 +90,7 @@ technique from next-themes), so there is no light-to-dark contrast flash.
 | --- | --- |
 | Citation chip `[1]` | `Button` variant `outline`, size `icon`, mono digits, wrapped in `Tooltip` |
 | Record drawer | `Sheet` (right on desktop, bottom on mobile), `Table` for facts |
-| Scope tag | `Badge` variant `secondary` ("National") or `outline` ("School-specific") |
+| Scope tag | `Badge` variant `secondary` ("National") or `outline` ("State", "School-specific") |
 | Status tag | `Badge` variant `outline` with `text-success` / `text-warning` |
 | Answer tables | `Table` primitives inside a bordered `rounded-lg` wrapper |
 | Command palette | `CommandDialog` (cmdk inside Radix Dialog, viewport-centered) |

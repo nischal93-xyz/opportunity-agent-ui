@@ -27,7 +27,10 @@ const zodMessage = (e: { issues: { path: PropertyKey[]; message: string }[] }) =
 
 export function createHandlers(opts: HandlerOptions = {}) {
   const env = opts.env ?? (typeof process !== "undefined" ? process.env : {});
-  const today = (client?: string) => resolveToday(client, opts.now?.() ?? new Date(), env.APP_TIME_ZONE || "America/New_York");
+  // APP_TODAY pins the date (end-to-end tests and recorded demos); otherwise the
+  // browser's local date, checked against the server clock.
+  const pinned = env.APP_TODAY && /^\d{4}-\d{2}-\d{2}$/.test(env.APP_TODAY) ? env.APP_TODAY : null;
+  const today = (client?: string) => pinned ?? resolveToday(client, opts.now?.() ?? new Date(), env.APP_TIME_ZONE || "America/New_York");
   const chatLimiter = new RateLimiter(Number(env.CHAT_RATE_LIMIT ?? 20), 60_000);
   const readLimiter = new RateLimiter(120, 60_000);
   const modelId = env.GROQ_MODEL || DEFAULT_MODEL;

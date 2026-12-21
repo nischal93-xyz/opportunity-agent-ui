@@ -1,6 +1,43 @@
 # OVERNIGHT_NOTES
 
-## Summary (end of slice 8, Dec 21, 2026)
+## Latest: summary of v2.1 (shadcn/ui refactor and live-audit fixes, Dec 21, 2026)
+
+**Completed (6 slices)**
+- UI rebuilt on shadcn/ui (new-york, zinc) + Radix: every button, dialog, sheet, tab,
+  badge, input, select, switch, tooltip, table, command palette and skeleton is a
+  primitive. Geist + Geist Mono, self-hosted. Rules in `docs/design-system.md`.
+- Live-audit fixes: flash-free theme switch; palette centred on the viewport with the
+  standard scrim; no Explorer tab scrollbar; deep-linkable Explorer filters, records and
+  chats; "days left" from the user's local date (was UTC); OS-aware shortcut hints;
+  comparatives for two-school comparisons; "first-generation" everywhere; calm,
+  specific fallback labels; SSE heartbeat, disconnect handling and dropped-stream
+  recovery.
+- Scope: every opportunity is National (19), State (1) or School-specific (6), in data,
+  tool output, chat answers and the Explorer. School questions split the two and say
+  when there are no school-specific records.
+- Data correction: 6 records lacked their citizenship rule (Gilman x2, Truman, Udall,
+  DOE SULI, DOE CCI); checked on the official eligibility pages and added.
+- Checks: lint, typecheck, 76 unit/eval/API tests, 44 Playwright tests (desktop +
+  mobile, incl. axe WCAG 2 AA in light and dark), production build.
+
+**Cut or changed from the brief**
+- Scope has a third value, "State", for the Ohio College Opportunity Grant; forcing it
+  into National or School-specific would have been inaccurate.
+- No router library: a 90-line history router covers the routes and keeps the bundle
+  the same size.
+- shadcn components were copied from the registry on GitHub because the shadcn CLI's
+  host is blocked in the build sandbox; `components.json` is in place for the CLI.
+
+**Known risks**
+- The live Groq path is still only tested with a mock model (Groq is unreachable from
+  the sandbox). The fallback labels and dropped-stream handling are tested.
+- Chats live in one browser's localStorage, so a shared `/c/<id>` link shows a "not
+  saved in this browser" note on other devices. Explorer and `?ask=` links work anywhere.
+- Rate limiting is still per warm function instance.
+
+---
+
+## Summary of v2 (end of slice 8, Dec 21, 2026)
 
 **Completed**
 - All 8 slices. v2 is one repo (this one): Vite + React UI and Vercel functions sharing
@@ -253,6 +290,9 @@ See `docs/architecture.md`. Short version:
 
 # v2.1: shadcn/ui refactor and live-audit fixes (Dec 21, 2026)
 
+(Summary at the top of this file.)
+
+
 ## Slice 1: audit and design-system setup
 
 Audit of v2 UI before the change:
@@ -375,3 +415,18 @@ Setup:
   mobile sidebar had no visible close button.
 - Fixed on desktop: chat titles in History overflowed and hid their menu button (Radix
   ScrollArea's inner table layout).
+
+## Slice 6: tests and final verification
+
+- Playwright suite rewritten (`tests/e2e/smoke.spec.ts`, `tests/e2e/a11y.spec.ts`):
+  theme toggle (no transition between frames, persists across reload), palette
+  centering (±2px of viewport centre, scrim covers the viewport) and keyboard use
+  (Ctrl/Cmd+K, arrows, Enter), Explorer filters from a URL surviving a reload and Back,
+  "UToledo CS scholarships" scope sections and badges, a school's own award tagged
+  School-specific, two-school comparatives, "days left" at 11:30 pm in Los Angeles and
+  1 am in Kathmandu, server streaming with the no-key label, and the in-browser
+  fallback with the API blocked. Browser clocks are pinned with `page.clock`; the
+  preview server is pinned with `APP_TODAY` so results don't drift with the calendar.
+  Ran twice in a row: 64/64, then the axe suite 12/12.
+- README: Vercel steps for `GROQ_API_KEY` (where to click, redeploy, how to check
+  `/api/health`), shareable URL table, design system pointer, new env vars.

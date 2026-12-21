@@ -17,6 +17,10 @@ Every number, date and link in an answer carries a citation chip. Click it to se
 record it came from, the official page and the date it was last verified. When
 something isn't in the data, the assistant says so instead of guessing.
 
+Every opportunity is tagged **National**, **State** or **School-specific**. Ask about one
+school ("UToledo CS scholarships") and the answer keeps that school's own awards apart
+from national ones, and says plainly when it has none of the former.
+
 Built by [Nischal Dahal](https://github.com/nischal93-xyz). It started as a college
 research project; this is the v2 rebuild.
 
@@ -94,15 +98,17 @@ Optional environment variables (copy `.env.example` to `.env.local`):
 | `GROQ_API_KEY` | none | Turns on the LLM. Without it, grounded demo mode. Get one at [console.groq.com](https://console.groq.com/keys). |
 | `GROQ_MODEL` | `llama-3.3-70b-versatile` | Any Groq chat model with tool calling. |
 | `CHAT_RATE_LIMIT` | `20` | Chat and resume requests per minute per IP. |
+| `APP_TIME_ZONE` | `America/New_York` | Used for "days left" only when a request has no browser date (the browser normally sends its own local date). |
+| `APP_TODAY` | none | Pins "today" (`YYYY-MM-DD`). For tests and recorded demos only. |
 
 ## Checks
 
 ```bash
 npm run lint
 npm run typecheck
-npm test             # 61 unit, eval and API tests
+npm test             # 76 unit, eval and API tests
 npm run build
-npm run test:e2e     # Playwright smoke tests, desktop + mobile
+npm run test:e2e     # 44 Playwright tests (desktop + mobile), incl. axe accessibility scans
 npm run eval         # just the agent eval suite (15 prompts, 5 of them traps)
 ```
 
@@ -111,21 +117,61 @@ model into making things up (a fellowship that doesn't exist, a school that isn'
 the data, "guaranteed" admission). A run passes only if every answer is fully cited and
 the fact checker finds nothing.
 
+The browser tests cover the chat → citation → record flow, streaming and both
+fallbacks, scope labels, two-school wording, the palette's centering and keyboard
+use, deep-linked Explorer filters across a reload, "days left" in Los Angeles and
+Kathmandu late at night, the theme switch, and WCAG 2 AA in light and dark.
+
 GitHub Actions runs all of the above on every push and pull request.
+
+## Design system
+
+The UI is [shadcn/ui](https://ui.shadcn.com) (new-york, zinc) on Radix primitives with
+Tailwind CSS v4 and Geist. Rules, tokens and the two project additions are in
+[docs/design-system.md](docs/design-system.md). Use a primitive from
+`src/components/ui/` before writing custom markup.
 
 ## Deploy to Vercel
 
-The repo is already set up for Vercel: `vercel.json` builds the Vite app into `dist`
-and every file in `api/` becomes a serverless function.
+The repo is already set up for Vercel: `vercel.json` builds the Vite app into `dist`,
+every file in `api/` becomes a serverless function, and every other path falls back to
+`index.html` so deep links such as `/explore/universities?state=OH` load directly.
 
 1. Import the repo at [vercel.com/new](https://vercel.com/new). Framework: Vite (auto).
-2. Optional: in **Project Settings → Environment Variables**, add `GROQ_API_KEY`
-   (and `GROQ_MODEL` if you want another model). Redeploy. The mode badge in the
-   header switches from "Grounded demo" to "Live AI".
-3. Pushes to `master` deploy to production.
+   Pushes to `master` deploy to production.
+2. Without a key the app is fully usable in **grounded search** mode: answers are
+   assembled straight from the records, with the same citations and fact check.
 
-Never paste the API key into code, issues or chat. Vercel's environment variables are
-the only place it should live.
+### Turn on the live AI (Groq)
+
+1. Create a key at [console.groq.com/keys](https://console.groq.com/keys).
+2. In Vercel open the project, then **Settings → Environment Variables**.
+3. Add `GROQ_API_KEY` with the key as its value. Tick **Production** (and **Preview** if
+   you want it on preview deployments). Save.
+4. Optional: add `GROQ_MODEL` (default `llama-3.3-70b-versatile`; any Groq chat model
+   with tool calling works) and `CHAT_RATE_LIMIT`.
+5. Environment variables only apply to new deployments: open **Deployments**, pick the
+   latest one, and choose **Redeploy**.
+6. Check it: `https://<your-domain>/api/health` should report `"mode": "llm"`, and the
+   badge in the app header changes from "Grounded search" to "Live AI".
+
+If Groq is rate limited or unreachable, the answer still arrives: the app falls back to
+grounded search for that message and labels it ("the AI model is busy..."). If the
+connection drops before any text, the browser answers from its bundled copy of the data.
+
+Never paste the key into code, issues or chat. Vercel's environment variables are the
+only place it should live.
+
+## URLs you can share
+
+| URL | Opens |
+| --- | --- |
+| `/` | A new chat |
+| `/?ask=Compare+UToledo+and+Ohio+State` | A new chat that asks that question |
+| `/c/<id>` | A saved chat (chats are stored in the browser where they happened) |
+| `/explore/universities?state=OH&maxTuition=25000&inState=1&sort=net_price` | Explorer with those filters (`q`, `state`, `control`, `maxTuition`, `inState`, `sort`) |
+| `/explore/scholarships?intl=1` | Scholarships open to international students (`internships`, `research` too; `closed=1` shows past deadlines) |
+| any of the above `&record=U206084` | Also opens that record (a university `U<UNITID>` or an opportunity `O:<id>`) |
 
 ## API
 
@@ -148,7 +194,8 @@ npm run ingest:opportunities    # validates, dedupes and flags stale or expired 
 ```
 
 To add an opportunity, add it to `data/opportunities.source.json` with the official
-URL and today's date as `last_verified`, then run the second command. It refuses
+URL, today's date as `last_verified` and a `scope` (`national`; `state` with a
+`state` code; or `institutional` with a `university_ref`), then run the second command. It refuses
 records with missing fields and reports anything older than 120 days.
 
 ## Project layout

@@ -18,6 +18,9 @@ export default defineConfig({
   ],
   webServer: {
     command: `npx vite preview --port ${PORT} --strictPort`,
+    // Pin the server date so deadline wording is reproducible; the browser clock is
+    // pinned per test with page.clock.
+    env: { APP_TODAY: "2026-12-21" },
     url: `http://localhost:${PORT}/api/health`,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
