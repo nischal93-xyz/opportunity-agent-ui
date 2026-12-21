@@ -142,3 +142,23 @@ See `docs/architecture.md`. Short version:
   starts with them and they are not everyday words.
 - Cut: no live Groq call was possible from this sandbox (api.groq.com is not reachable
   here), so the real-model path is covered by mock tests only. See Known bugs.
+
+## Slice 5: API
+
+- Routes (Vercel web handlers in `api/`, thin wrappers over `src/server/handlers.ts`):
+  `GET /api/health`, `GET /api/universities`, `GET /api/opportunities`,
+  `POST /api/resume/parse`, `POST /api/chat` (SSE). The old `vercel.json` rewrite to
+  the dead Railway backend is gone.
+- Every input is validated with zod; every error uses `{ error: { code, message } }`.
+- Rate limits: chat and resume 20/min per IP (`CHAT_RATE_LIMIT`), reads 120/min. In
+  memory per warm instance, so it is burst protection, not a global quota. A shared
+  store (Upstash/Vercel KV) would be needed for a real quota.
+- Resume parsing: PDF via `unpdf` (serverless build of pdf.js) or plain text. Raw text is
+  used for the one response and never stored or logged; the browser keeps only the
+  structured profile in session storage. Scanned (image-only) PDFs are rejected with a
+  clear message; no OCR.
+- `npm run dev` and `npm run preview` serve the same handlers through a small Vite
+  middleware (`src/server/node-adapter.ts`), so local dev matches Vercel.
+- Tests: 15 API tests including a real HTTP server test that reads the SSE body in
+  more than 5 separate chunks (proves streaming, not buffering), a synthetic PDF resume
+  fixture, validation errors and per-IP rate limiting.

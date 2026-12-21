@@ -1,0 +1,138 @@
+import { createGroq } from "@ai-sdk/groq";
+import { streamDemoAgent } from "../core/agent/demo-agent.ts";
+import type { ChatEvent, ChatProfile } from "../core/agent/events.ts";
+import { streamLlmAgent, type AnyModel } from "../core/agent/llm-agent.ts";
+import { opportunityCitation, universityCitation } from "../core/citations.ts";
+import { makeContext } from "../core/context.ts";
+import { isoToday } from "../core/opportunities.ts";
+import { parseResumeText } from "../core/resume.ts";
+import { chatRequestSchema, opportunityQuerySchema, resumeParseSchema, universityQuerySchema } from "../core/schema.ts";
+import { clientIp, error, json, RateLimiter, readJson, sseStream } from "./http.ts";
+import { pdfToText } from "./pdf.ts";
+
+export const DEFAULT_MODEL = "llama-3.3-70b-versatile";
+
+export interface HandlerOptions {
+  env?: Record<string, string | undefined>;
+  now?: () => Date;
+  /** Inject a model in tests; otherwise Groq is used when GROQ_API_KEY is set. */
+  model?: AnyModel;
+  tokenDelayMs?: number;
+}
+
+const zodMessage = (e: { issues: { path: PropertyKey[]; message: string }[] }) =>
+  e.issues.map((i) => `${i.path.join(".") || "body"}: ${i.message}`).join("; ");
+
+export function createHandlers(opts: HandlerOptions = {}) {
+  const env = opts.env ?? (typeof process !== "undefined" ? process.env : {});
+  const today = () => isoToday(opts.now?.() ?? new Date());
+  const chatLimiter = new RateLimiter(Number(env.CHAT_RATE_LIMIT ?? 20), 60_000);
+  const readLimiter = new RateLimiter(120, 60_000);
+  const modelId = env.GROQ_MODEL || DEFAULT_MODEL;
+  const llmEnabled = Boolean(opts.model || env.GROQ_API_KEY);
+
+  const limited = (limiter: RateLimiter, req: Request) => {
+    const r = limiter.check(clientIp(req));
+    return r.ok ? null : error("rate_limited", `Too many requests. Try again in ${r.retryAfter}s.`, { "retry-after": String(r.retryAfter) });
+  };
+
+  return {
+    health(): Response {
+      const ctx = makeContext(today());
+      return json({
+        ok: true,
+        mode: llmEnabled ? "llm" : "demo",
+        model: llmEnabled ? modelId : null,
+        universities: ctx.unis.size,
+        opportunities: ctx.opps.all.length,
+        data_release: ctx.unis.meta.data_release,
+        opportunities_verified: ctx.opps.meta.generated_at,
+        today: today(),
+      });
+    },
+
+    universities(req: Request): Response {
+      const block = limited(readLimiter, req);
+      if (block) return block;
+      const params = Object.fromEntries(new URL(req.url).searchParams);
+      const q = universityQuerySchema.safeParse(params);
+      if (!q.success) return error("bad_request", zodMessage(q.error));
+      const ctx = makeContext(today());
+      const t0 = performance.now();
+      const r = ctx.unis.search({ q: q.data.q, state: q.data.state, max_tuition: q.data.max_tuition, control: q.data.control, limit: q.data.limit });
+      return json({
+        total: r.total,
+        took_ms: Math.round((performance.now() - t0) * 100) / 100,
+        source: ctx.unis.meta.source,
+        data_release: ctx.unis.meta.data_release,
+        results: r.results,
+        citations: r.results.map(universityCitation),
+      });
+    },
+
+    opportunities(req: Request): Response {
+      const block = limited(readLimiter, req);
+      if (block) return block;
+      const params = Object.fromEntries(new URL(req.url).searchParams);
+      const q = opportunityQuerySchema.safeParse(params);
+      if (!q.success) return error("bad_request", zodMessage(q.error));
+      const ctx = makeContext(today());
+      const r = ctx.opps.search({ type: q.data.type, upcoming: q.data.upcoming, q: q.data.q, university: q.data.university, include_expired: !q.data.upcoming, limit: q.data.limit }, ctx.today);
+      return json({ total: r.total, today: ctx.today, results: r.results, citations: r.results.map(opportunityCitation) });
+    },
+
+    async resumeParse(req: Request): Promise<Response> {
+      if (req.method !== "POST") return error("method_not_allowed", "Use POST");
+      const block = limited(chatLimiter, req);
+      if (block) return block;
+      const body = await readJson(req, 3_000_000);
+      if (!body.ok) return body.res;
+      const p = resumeParseSchema.safeParse(body.body);
+      if (!p.success) return error("bad_request", zodMessage(p.error));
+      let text = p.data.text ?? "";
+      if (p.data.pdf_base64) {
+        const bytes = Uint8Array.from(atob(p.data.pdf_base64.replace(/^data:.*?;base64,/, "")), (c) => c.charCodeAt(0));
+        if (bytes.length > 2_000_000) return error("payload_too_large", "PDF must be under 2 MB");
+        if (String.fromCharCode(...bytes.slice(0, 5)) !== "%PDF-") return error("bad_request", "pdf_base64 is not a PDF file");
+        try {
+          text = await pdfToText(bytes);
+        } catch {
+          return error("bad_request", "Could not read text from that PDF. Try exporting it again, or paste the text.");
+        }
+      }
+      if (text.trim().length < 40) return error("bad_request", "Not enough text to read a resume from. Scanned PDFs need OCR first.");
+      // The raw text is used for this response only and is never stored or logged.
+      return json({ profile: parseResumeText(text, opts.now?.() ?? new Date()), stored: false });
+    },
+
+    async chat(req: Request): Promise<Response> {
+      if (req.method !== "POST") return error("method_not_allowed", "Use POST");
+      const block = limited(chatLimiter, req);
+      if (block) return block;
+      const body = await readJson(req, 200_000);
+      if (!body.ok) return body.res;
+      const p = chatRequestSchema.safeParse(body.body);
+      if (!p.success) return error("bad_request", zodMessage(p.error));
+      if (p.data.messages.at(-1)?.role !== "user") return error("bad_request", "messages: the last message must come from the user");
+      const profile = p.data.profile as ChatProfile | undefined;
+      const ctx = makeContext(today(), {
+        international: profile?.international, state: profile?.state, resume: profile?.resume, school: profile?.school,
+      });
+      let events: AsyncGenerator<ChatEvent>;
+      if (llmEnabled) {
+        const model = opts.model ?? createGroq({ apiKey: env.GROQ_API_KEY })(modelId);
+        events = streamLlmAgent(ctx, p.data.messages, profile, { model, modelId });
+      } else {
+        events = streamDemoAgent(ctx, p.data.messages, profile, { tokenDelayMs: opts.tokenDelayMs ?? 12 },
+          "Demo mode: no GROQ_API_KEY is configured, so answers come from the built-in grounded search.");
+      }
+      return sseStream(events, req.signal);
+    },
+  };
+}
+
+let shared: ReturnType<typeof createHandlers> | null = null;
+export function handlers() {
+  shared ??= createHandlers();
+  return shared;
+}
