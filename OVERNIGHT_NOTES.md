@@ -1,6 +1,38 @@
 # OVERNIGHT_NOTES
 
-<!-- SUMMARY: written at the end of slice 8 -->
+## Summary (end of slice 8, Dec 21, 2026)
+
+**Completed**
+- All 8 slices. v2 is one repo (this one): Vite + React UI and Vercel functions sharing
+  one `src/core`. The dead Railway backend is no longer needed.
+- Data: 1,385 universities from College Scorecard (release 2026-11-02) and 26
+  opportunities each verified on its official page on Dec 21, 2026.
+- Grounded chat with citation chips, source drawer, fact checker, resume match,
+  Instant Explorer, Cmd/Ctrl+K palette, light/dark, mobile.
+- Live at https://opportunity-agent-ui.vercel.app in grounded demo mode. Adding
+  `GROQ_API_KEY` in Vercel switches it to the LLM with no code change.
+- Checks: lint, typecheck, 61 unit/eval/API tests, 8 Playwright tests, build. CI runs all.
+
+**Cut**
+- Live web search or scraping of opportunities (would break the "never fabricate" rule
+  without a verification step). The dataset is small and hand-verified instead.
+- Accounts and server-side history (history is per browser).
+- OCR for scanned resumes.
+
+**Known bugs / limits**
+- The Groq path has only been tested with a scripted mock model: api.groq.com was not
+  reachable from the build sandbox. First real-key run should be watched.
+- Rate limiting is in memory per warm function instance, so it is burst protection,
+  not a global quota.
+- Scorecard numbers lag reality by 1 to 3 years; opportunity deadlines go stale and
+  need a re-check each cycle (the ingest script flags records older than 120 days).
+
+**Next steps**
+1. Add `GROQ_API_KEY` in Vercel and watch a few real answers against the fact checker.
+2. Grow the opportunity set (state grants, more REUs) with the same verify-by-hand rule.
+3. A scheduled job that re-checks every opportunity URL and flags changes.
+4. Shared rate-limit store (Upstash / Vercel KV) if traffic grows.
+
 
 ## Slice 1: Audit of the original code (Dec 21, 2026)
 
@@ -204,3 +236,15 @@ See `docs/architecture.md`. Short version:
 - Skeletons for lazy panels, the Explorer while data loads, and the first token of an
   answer. A top-level error boundary shows a calm "reload" card instead of a blank page.
 - Checks: typecheck, lint, 61 unit/eval/API tests, 8 Playwright tests (desktop + mobile).
+
+## Slice 8: docs, CI, deploy
+
+- README with a Mermaid diagram, an honest "what's real and what's a snapshot" table,
+  env vars, local run, checks, Vercel deploy steps and the API table. `.env.example`,
+  MIT `LICENSE`, `.github/workflows/ci.yml` (lint, typecheck, tests, build, Playwright).
+- Deploy bug found on the first push: every Vercel function crashed with
+  `FUNCTION_INVOCATION_FAILED`. Reproduced locally with `vercel build`: Vercel compiles
+  `api/` file by file and left our `./x.ts` import paths as-is, so Node could not find
+  them. Fix: the root `tsconfig.json` now sets `rewriteRelativeImportExtensions` (it is
+  only read by Vercel's builder). Verified by running the built health, chat and resume
+  functions from `.vercel/output` before pushing again.

@@ -47,5 +47,6 @@
     "vitest": "^5.1.2"
   },
   "description": "Grounded AI chat for finding universities, scholarships, internships and research programs.",
+  "license": "MIT",
   "author": "Nischal Dahal (nischal93-xyz)"
 }

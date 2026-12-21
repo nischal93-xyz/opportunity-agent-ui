@@ -25,3 +25,7 @@ dist-ssr
 .cache
 playwright-report
 test-results
+.env
+.env.local
+.env.*.local
+.vercel

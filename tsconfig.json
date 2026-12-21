@@ -1,4 +1,18 @@
 {
+  // Editors and `tsc -b` use the two referenced projects. The compilerOptions here are
+  // only read by Vercel's function builder, which compiles api/ file by file: it must
+  // rewrite our "./x.ts" imports to "./x.js" so Node can load them.
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "types": ["node"]
+  },
   "files": [],
   "references": [
     { "path": "./tsconfig.app.json" },
