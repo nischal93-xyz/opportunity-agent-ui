@@ -162,3 +162,28 @@ See `docs/architecture.md`. Short version:
 - Tests: 15 API tests including a real HTTP server test that reads the SSE body in
   more than 5 separate chunks (proves streaming, not buffering), a synthetic PDF resume
   fixture, validation errors and per-IP rate limiting.
+
+## Slice 6: chat UI
+
+- Rebuilt from scratch in the portfolio's design language: ink scale, navy accent
+  `#1B3A57`, soft `#A4C8E1`, Instrument Serif display + Inter + JetBrains Mono, grain
+  texture, hairline borders, no gradients. Light/dark toggle follows the OS first and is
+  remembered; a tiny inline script sets the class before paint, so there is no flash.
+- Layout: collapsible sidebar (new chat, Explore shortcuts, local history), header with a
+  mode badge (Live AI / Grounded demo / In-browser search), composer with resume upload.
+- Messages stream as markdown (tables, lists, bold, links). `[[U206084]]`-style markers
+  become numbered citation chips; clicking one opens the source drawer with every fact,
+  the official link, the source dataset and its last-verified date.
+- History lives in `localStorage` only. The resume never leaves the request: the browser
+  keeps the parsed profile (major, GPA, year, flags) in `sessionStorage`, never raw text.
+- Shortcuts: Ctrl/Cmd+K palette (jump to any of the 1,385 universities, filters, theme),
+  Ctrl/Cmd+Shift+O new chat, Ctrl/Cmd+\ sidebar, `/` focus composer, Esc closes overlays.
+- If `/api/health` is unreachable (static hosting), the same grounded planner runs in the
+  browser on the bundled JSON, so the demo still answers.
+- Verification: Playwright smoke tests (`npm run test:e2e`) on desktop and Pixel 7:
+  chat -> citation chip -> drawer shows University of Toledo with a Scorecard link,
+  Ctrl+K -> "ohio state" -> Enter -> drawer, and a trap question that must answer
+  "not in my verified data". Each test fails on any console error. 18/18 passed with
+  `--repeat-each 3`. Visual check done on screenshots in light, dark and mobile.
+- Bug found by e2e: pressing Ctrl+K before the app mounted did nothing; tests now wait
+  for the empty state, which is how a user sees it too.
