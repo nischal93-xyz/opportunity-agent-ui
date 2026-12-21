@@ -3,6 +3,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "re
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useMediaQuery } from "@/hooks/use-media-query";
 
 export interface ComposerHandle {
   focus: () => void;
@@ -19,6 +20,7 @@ interface Props {
 
 const Composer = forwardRef<ComposerHandle, Props>(function Composer({ busy, onSend, onStop, onUpload, resumeLoaded }, ref) {
   const [text, setText] = useState("");
+  const wide = useMediaQuery("(min-width: 640px)");
   const ta = useRef<HTMLTextAreaElement>(null);
   useImperativeHandle(ref, () => ({ focus: () => ta.current?.focus(), set: (t) => { setText(t); ta.current?.focus(); } }));
   useEffect(() => {
@@ -56,7 +58,7 @@ const Composer = forwardRef<ComposerHandle, Props>(function Composer({ busy, onS
             }
           }}
           rows={1}
-          placeholder="Ask about a university, a scholarship, a deadline…"
+          placeholder={wide ? "Ask about a university, a scholarship, a deadline…" : "Ask about a school or deadline…"}
           aria-label="Message"
           data-testid="composer"
           className="max-h-[200px] min-h-9 flex-1 resize-none border-0 bg-transparent px-1 py-2 shadow-none focus-visible:ring-0 dark:bg-transparent"

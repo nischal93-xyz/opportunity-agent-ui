@@ -24,7 +24,7 @@ export default function SourceDrawer({ citation, onClose, onAsk }: Props) {
     <Sheet open={Boolean(c)} onOpenChange={(o) => { if (!o) onClose(); }}>
       <SheetContent
         side={desktop ? "right" : "bottom"}
-        className={desktop ? "w-full gap-0 p-0 sm:max-w-md" : "max-h-[85dvh] gap-0 rounded-t-xl p-0"}
+        className={desktop ? "w-full gap-0 p-0 sm:max-w-md" : "h-[85dvh] gap-0 rounded-t-xl p-0"}
         data-testid="source-drawer"
       >
         {c && (
@@ -67,7 +67,7 @@ export default function SourceDrawer({ citation, onClose, onAsk }: Props) {
                 </p>
               </div>
             </ScrollArea>
-            <SheetFooter className="border-t p-4">
+            <SheetFooter className="border-t bg-background p-4">
               <Button asChild>
                 <a href={c.source_url} target="_blank" rel="noopener noreferrer">Open source <ExternalLink /></a>
               </Button>

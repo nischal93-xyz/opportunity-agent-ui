@@ -359,3 +359,19 @@ Setup:
   violations after. Focus traps, Esc and focus return come from Radix Dialog/Sheet.
 - Tests: 75 (new: date helpers incl. DST and Kathmandu, client-date handling in the
   chat API, rate-limit header, SSE heartbeat and disconnect).
+
+## Slice 5: responsive and mobile QA
+
+- Scripted pass at 1280×900, 1600×1000 and 390×844 (touch), light and dark: home,
+  two-school comparison, record drawer, Explorer with deep-linked filters, palette and
+  mobile sidebar. A script checks for horizontal page overflow and any element past the
+  viewport edge outside a scroll container: none at any size. No console errors.
+- Fixed on mobile: the bottom record drawer's buttons floated over the facts (the sheet
+  had no fixed height, so the scroll area never shrank; now `h-[85dvh]` with an opaque
+  footer); Explorer tab labels clipped ("Research" cut off; now a 4-column grid with
+  smaller labels); the universities table showed only the name column (the other five
+  were off-screen inside the scroller; now a one-line summary under each name on
+  phones, full columns from 640px); the composer placeholder wrapped to two lines; the
+  mobile sidebar had no visible close button.
+- Fixed on desktop: chat titles in History overflowed and hid their menu button (Radix
+  ScrollArea's inner table layout).

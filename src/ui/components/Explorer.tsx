@@ -72,9 +72,9 @@ export default function Explorer({ data, tab, params, today, onTab, onOpen, onBa
         </div>
       </div>
       <Tabs value={tab} onValueChange={(v) => onTab(v as ExploreTab)} className="mt-5">
-        <TabsList className="w-full sm:w-fit" data-testid="explorer-tabs">
+        <TabsList className="grid w-full grid-cols-4 sm:inline-flex sm:w-fit" data-testid="explorer-tabs">
           {EXPLORE_TABS.map((t) => (
-            <TabsTrigger key={t} value={t} className="flex-1 sm:flex-none">{TAB_LABEL[t]}</TabsTrigger>
+            <TabsTrigger key={t} value={t} className="min-w-0 px-1 text-xs sm:flex-none sm:px-2 sm:text-sm">{TAB_LABEL[t]}</TabsTrigger>
           ))}
         </TabsList>
         {EXPLORE_TABS.map((t) => (
@@ -168,11 +168,11 @@ function UniversityTable({ data, params, onOpen }: { data: LocalData; params: UR
           <TableHeader className="bg-muted/50">
             <TableRow>
               <TableHead className="pl-4">University</TableHead>
-              <TableHead className="text-right">{inState ? "In-state" : "Out-of-state"}</TableHead>
-              <TableHead className="text-right">Net price</TableHead>
-              <TableHead className="text-right">Admit</TableHead>
-              <TableHead className="text-right">Grad</TableHead>
-              <TableHead className="pr-4 text-right">Earnings</TableHead>
+              <TableHead className="hidden text-right sm:table-cell">{inState ? "In-state" : "Out-of-state"}</TableHead>
+              <TableHead className="hidden text-right sm:table-cell">Net price</TableHead>
+              <TableHead className="hidden text-right sm:table-cell">Admit</TableHead>
+              <TableHead className="hidden text-right sm:table-cell">Grad</TableHead>
+              <TableHead className="hidden pr-4 text-right sm:table-cell">Earnings</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -192,12 +192,15 @@ function UniversityTable({ data, params, onOpen }: { data: LocalData; params: UR
                   <TableCell className="pl-4">
                     <div className="font-medium">{displayName(u.name)}</div>
                     <div className="text-xs text-muted-foreground">{u.city}, {u.state} · {u.control === "public" ? "Public" : "Private"}</div>
+                    <div className="mt-1 text-xs whitespace-normal text-muted-foreground tabular-nums sm:hidden">
+                      {inState ? "In-state" : "Out-of-state"} {t === null ? "–" : fmtUsd(t)} · Net {u.net_price === null ? "–" : fmtUsd(u.net_price)} · Grad {u.grad_rate === null ? "–" : fmtPct(u.grad_rate)}
+                    </div>
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">{t === null ? "–" : fmtUsd(t)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{u.net_price === null ? "–" : fmtUsd(u.net_price)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{u.admission_rate === null ? "–" : fmtPct(u.admission_rate)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{u.grad_rate === null ? "–" : fmtPct(u.grad_rate)}</TableCell>
-                  <TableCell className="pr-4 text-right tabular-nums">{u.median_earnings_10y === null ? "–" : fmtUsd(u.median_earnings_10y)}</TableCell>
+                  <TableCell className="hidden text-right tabular-nums sm:table-cell">{t === null ? "–" : fmtUsd(t)}</TableCell>
+                  <TableCell className="hidden text-right tabular-nums sm:table-cell">{u.net_price === null ? "–" : fmtUsd(u.net_price)}</TableCell>
+                  <TableCell className="hidden text-right tabular-nums sm:table-cell">{u.admission_rate === null ? "–" : fmtPct(u.admission_rate)}</TableCell>
+                  <TableCell className="hidden text-right tabular-nums sm:table-cell">{u.grad_rate === null ? "–" : fmtPct(u.grad_rate)}</TableCell>
+                  <TableCell className="hidden pr-4 text-right tabular-nums sm:table-cell">{u.median_earnings_10y === null ? "–" : fmtUsd(u.median_earnings_10y)}</TableCell>
                 </TableRow>
               );
             })}

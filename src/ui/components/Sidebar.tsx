@@ -136,7 +136,7 @@ export default function Sidebar(p: Props) {
   if (!desktop) {
     return (
       <Sheet open={p.open} onOpenChange={p.onOpenChange}>
-        <SheetContent side="left" className="w-72 bg-sidebar p-0 text-sidebar-foreground" showCloseButton={false}>
+        <SheetContent side="left" className="w-72 bg-sidebar p-0 text-sidebar-foreground">
           <SheetHeader className="sr-only">
             <SheetTitle>Navigation</SheetTitle>
             <SheetDescription>New chat, explore the data and your chat history.</SheetDescription>
