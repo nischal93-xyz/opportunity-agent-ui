@@ -1,5 +1,21 @@
 # OVERNIGHT_NOTES
 
+## Off-topic and creative requests (Dec 21, 2026, from a live test)
+
+A live "Write me a poem about Ohio" / "utoledo poem" test showed four bugs, all fixed:
+- The model wrote poems. Creative and unrelated asks (poem, song, story, joke, essay,
+  recipe, code...) are now a deterministic `off_topic` intent with a polite redirect and
+  suggestions for the school or state mentioned. In live AI mode the model is not called.
+  "Essay scholarships" and similar opportunity questions still go to search. The prompt
+  also forbids creative text and spelled-out figures.
+- An uncited answer showed "Grounded answer". The badge now appears only when the
+  answer has citations or checked facts.
+- `[[U206084]]` showed raw inside italics. Bold and italic contents are now parsed for
+  markers, so chips render there too (unit test added).
+- Cited figures in verse, some made up ("Ninety-three percent ..."). The verifier now
+  flags figures written in words ("ninety-three percent", "a third of", "nine in ten").
+- Checks: lint, typecheck, 85 unit/eval/API tests, 46 Playwright tests, build.
+
 ## Latest: summary of v2.1 (shadcn/ui refactor and live-audit fixes, Dec 21, 2026)
 
 **Completed (6 slices)**

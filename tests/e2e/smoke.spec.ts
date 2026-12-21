@@ -115,6 +115,19 @@ test.describe("chat", () => {
     const answer = await ask(page, "What is the deadline for the Zorblax Quantum Fellowship?");
     await expect(answer).toContainText(/isn't in my verified database/);
   });
+
+  test("a poem request is redirected with no grounded badge or raw markers", async ({ page }) => {
+    await open(page);
+    await ready(page);
+    await page.getByTestId("composer").fill("utoledo poem");
+    await page.getByTestId("composer").press("Enter");
+    const answer = page.getByTestId("assistant-message").last();
+    await expect(answer.getByRole("button", { name: "Copy answer" })).toBeAttached({ timeout: 20_000 });
+    await expect(answer).toContainText(/I don't write poems/);
+    await expect(answer).not.toContainText("[[");
+    await expect(answer.getByTestId("verify-ok")).toHaveCount(0);
+    await expect(answer.getByTestId("citation-chip")).toHaveCount(0);
+  });
 });
 
 test.describe("command palette", () => {

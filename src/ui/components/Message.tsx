@@ -71,7 +71,7 @@ export default function Message({ m, streaming, isLast, onCite, onRegenerate }: 
       )}
       {!streaming && !m.error && m.content && (
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted-foreground">
-          {m.verify && (
+          {m.verify && (!m.verify.ok || facts > 0 || m.verify.checked.citations > 0) && (
             m.verify.ok ? (
               <Tooltip>
                 <TooltipTrigger asChild>

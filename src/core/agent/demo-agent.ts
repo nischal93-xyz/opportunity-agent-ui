@@ -10,7 +10,7 @@ import {
 import type { OpportunityWithStatus, University } from "../types.ts";
 import { programShare } from "../universities.ts";
 import { chunkText, sleep, type ChatEvent, type ChatProfile, type ChatTurn } from "./events.ts";
-import { parse, type ParsedQuery } from "./intent.ts";
+import { isCreative, parse, type ParsedQuery } from "./intent.ts";
 import { verifyAnswer } from "./verify.ts";
 
 /**
@@ -77,6 +77,9 @@ export function runDemoAgent(ctx: ToolContext, messages: ChatTurn[], profile?: C
   let answer: string;
 
   switch (q.intent) {
+    case "off_topic":
+      answer = offTopic(q, ctx);
+      break;
     case "smalltalk":
       answer = smalltalk(last, ctx, profile);
       break;
@@ -141,6 +144,29 @@ function examples() {
     "- Cheapest public universities in Ohio for in-state students",
     "- Research programs open to international students",
   ].join("\n");
+}
+
+function offTopic(q: ParsedQuery, ctx: ToolContext) {
+  const creative = isCreative(` ${normalise(q.text)} `);
+  const lead = creative
+    ? "I don't write poems, stories, songs or other creative pieces. I stick to facts from verified records, so nothing I say is made up."
+    : "That's outside what I can help with. I only answer questions about U.S. universities and student opportunities, from verified records.";
+  const u = q.schools[0];
+  const st = q.state ?? (u ? u.state : null);
+  const ideas = u
+    ? [
+        `- Tell me about ${displayName(u.name)}`,
+        `- Scholarships and internships for ${displayName(u.name)} students`,
+        `- Compare ${displayName(u.name)} with another school`,
+      ].join("\n")
+    : st
+      ? [
+          `- Cheapest public universities in ${STATES[st]} for in-state students`,
+          `- Scholarships open to students in ${STATES[st]}`,
+          `- Largest universities in ${STATES[st]}`,
+        ].join("\n")
+      : examples();
+  return `${lead}\n\nHere's what I can do instead, using ${fmtInt(ctx.unis.size)} universities from the College Scorecard and ${ctx.opps.all.length} hand-checked opportunities:\n${ideas}`;
 }
 
 function smalltalk(text: string, ctx: ToolContext, p?: ChatProfile) {

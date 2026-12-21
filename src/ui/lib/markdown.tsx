@@ -68,7 +68,8 @@ function Inline({ text, cites, onCite, badged }: { text: string; cites: Cites; o
             </Fragment>
           );
         }
-        if (p.startsWith("**")) return <strong key={i}>{p.slice(2, -2)}</strong>;
+        // Bold and italic text can hold citation markers, so parse their contents too.
+        if (p.startsWith("**")) return <strong key={i}><Inline text={p.slice(2, -2)} cites={cites} onCite={onCite} badged={badged} /></strong>;
         if (p.startsWith("`")) return <code key={i}>{p.slice(1, -1)}</code>;
         const link = p.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/);
         if (link) return <a key={i} href={link[2]} target="_blank" rel="noopener noreferrer">{link[1]}</a>;
@@ -76,7 +77,7 @@ function Inline({ text, cites, onCite, badged }: { text: string; cites: Cites; o
           const clean = p.replace(/[.,]$/, "");
           return <Fragment key={i}><a href={clean} target="_blank" rel="noopener noreferrer">{clean.replace(/^https?:\/\//, "").replace(/\/$/, "")}</a>{p.slice(clean.length)}</Fragment>;
         }
-        if (/^\*[^*]/.test(p) && p.endsWith("*")) return <em key={i}>{p.slice(1, -1)}</em>;
+        if (/^\*[^*]/.test(p) && p.endsWith("*")) return <em key={i}><Inline text={p.slice(1, -1)} cites={cites} onCite={onCite} badged={badged} /></em>;
         return <Fragment key={i}>{p.split("\n").map((s, j, arr) => <Fragment key={j}>{s}{j < arr.length - 1 && <br />}</Fragment>)}</Fragment>;
       })}
     </>

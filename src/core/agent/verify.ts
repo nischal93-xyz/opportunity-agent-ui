@@ -19,6 +19,16 @@ const MONEY = /\$\s?(\d[\d,]*(?:\.\d+)?)(\s?[kK]\b)?/g;
 const PERCENT = /(\d+(?:\.\d+)?)\s?%/g;
 const MARKER = /\[\[(U\d+|O:[a-z0-9-]+)\]\]/g;
 
+const NUM_WORD = "(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)";
+const SPELLED_PCT = new RegExp(`\\b${NUM_WORD}(?:[\\s-]${NUM_WORD})*[\\s-](?:percent|per cent|percentage points?)\\b`, "gi");
+const SPELLED_SHARE = new RegExp(`\\b(?:(?:a|one|two|three|about|nearly|almost|roughly|over|under|more than|less than)\\s+(?:half|third|thirds|quarter|quarters|fifth|fifths|tenth|tenths)\\s+of|${NUM_WORD}\\s+(?:in|out of)\\s+${NUM_WORD})\\b`, "gi");
+
+/** Figures written as words can't be matched to a record, so they are always flagged. */
+export function extractSpelledFigures(text: string): string[] {
+  const t = text.replace(/[\u2010-\u2015]/g, "-");
+  return [...t.matchAll(SPELLED_PCT), ...t.matchAll(SPELLED_SHARE)].map((m) => m[0]);
+}
+
 const monthIndex = (m: string) => MONTHS.findIndex((x) => x.startsWith(m.toLowerCase().replace(".", "").slice(0, 3)));
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -78,6 +88,8 @@ export function verifyAnswer(answer: string, citations: Citation[], today: strin
   const pctOk = (p: number) => pcts.some((q) => Math.abs(q - p) < 0.051 || Math.round(q) === p);
   const percents = extractPercents(answer);
   for (const p of percents) if (!pctOk(p)) issues.push(`Percentage "${p}%" is not in any retrieved record`);
+
+  for (const w of extractSpelledFigures(answer)) issues.push(`Figure "${w}" is written out in words and can't be checked against a record`);
 
   const markers = [...answer.matchAll(MARKER)].map((m) => m[1]);
   for (const id of markers) if (!ids.has(id)) issues.push(`Citation [[${id}]] does not match a retrieved record`);

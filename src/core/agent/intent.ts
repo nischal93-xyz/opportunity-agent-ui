@@ -6,7 +6,7 @@ import type { ChatProfile, ChatTurn } from "./events.ts";
 export type Aspect = "tuition" | "admission" | "grad" | "earnings" | "intl" | "programs" | "size" | "net_price" | "first_gen";
 
 export type Intent =
-  | "smalltalk" | "help" | "resume" | "opportunities" | "compare" | "detail" | "unknown_school" | "list" | "count" | "fallback";
+  | "off_topic" | "smalltalk" | "help" | "resume" | "opportunities" | "compare" | "detail" | "unknown_school" | "list" | "count" | "fallback";
 
 export interface ParsedQuery {
   text: string;
@@ -140,6 +140,32 @@ export function namedPrograms(text: string): string[] {
   return out;
 }
 
+const CREATIVE = [
+  "poem", "poetry", "haiku", "limerick", "sonnet", "verse", "song", "lyric", "rap", "ballad", "jingle",
+  "story", "short story", "fairy tale", "fan fiction", "fanfic", "novel", "screenplay", "script", "joke", "riddle", "pun",
+  "essay", "rhyme", "ode", "acrostic", "slogan", "tweet", "caption", "pickup line", "pick up line",
+];
+const OTHER_OFF_TOPIC = [
+  "recipe", "weather", "horoscope", "stock price", "bitcoin", "crypto", "lottery", "write code", "python script",
+  "javascript", "translate", "homework", "math problem", "solve for",
+];
+
+/**
+ * Creative writing and unrelated tasks. These get a polite redirect, never a model call: a
+ * poem "about UToledo" invites the model to weave real figures into made-up text.
+ */
+export const isCreative = (n: string) => CREATIVE.some((w) => has(n, w)) && !has(n, "python script", "write code");
+
+export function isOffTopic(n: string): boolean {
+  if (CREATIVE.some((w) => has(n, w)) || OTHER_OFF_TOPIC.some((w) => has(n, w))) {
+    // "Essay" scholarships and "story" deadlines are real asks about opportunities.
+    if (/ (essay|story) (scholarship|contest|competition|prize|award|requirement|deadline|prompt)/.test(n)) return false;
+    if (/ (scholarship|application|admission|supplemental|college|transfer) essays? /.test(n) && !/ (write|draft) (me |my )?(an? |the )?/.test(n)) return false;
+    return true;
+  }
+  return false;
+}
+
 export function parse(text: string, history: ChatTurn[], unis: UniversityIndex, profile?: ChatProfile): ParsedQuery {
   const n = ` ${normalise(text)} `;
   const mentioned = unis.findMentions(text);
@@ -176,6 +202,10 @@ export function parse(text: string, history: ChatTurn[], unis: UniversityIndex, 
   if (topN) q.limit = Math.min(10, Number(topN[1]));
 
   const trimmed = n.trim();
+  if (isOffTopic(n)) {
+    q.intent = "off_topic";
+    return q;
+  }
   if (!trimmed || /^(hi|hello|hey|yo|sup|good (morning|afternoon|evening)|thanks|thank you|ty|ok|okay|cool|nice|great)( there)?( you)?$/.test(trimmed)) {
     q.intent = "smalltalk";
     return q;

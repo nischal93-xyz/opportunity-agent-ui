@@ -46,6 +46,19 @@ async function collect(gen: AsyncGenerator<ChatEvent>) {
 const textOf = (events: ChatEvent[]) => events.filter((e) => e.type === "token").map((e) => (e as { text: string }).text).join("");
 
 describe("LLM agent (mock model)", () => {
+  it("redirects a creative request without calling the model", async () => {
+    let called = false;
+    const model = new MockLanguageModelV4({ doStream: async () => { called = true; throw new Error("should not be called"); } });
+    const events = await collect(streamLlmAgent(ctx, [{ role: "user", content: "utoledo poem" }], undefined, { model, modelId: "mock" }));
+    expect(called).toBe(false);
+    expect(events[0]).toMatchObject({ type: "meta", mode: "demo" });
+    expect((events[0] as { notice?: string }).notice).toBeUndefined();
+    expect(textOf(events)).toMatch(/I don't write poems/);
+    expect(textOf(events)).not.toMatch(/\[\[|%/);
+    const v = events.find((e) => e.type === "verify") as { ok: boolean; checked: { citations: number } };
+    expect(v.checked.citations).toBe(0);
+  });
+
   it("calls a tool, streams a cited answer and passes verification", async () => {
     const model = new MockLanguageModelV4({
       doStream: [

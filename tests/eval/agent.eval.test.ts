@@ -174,6 +174,34 @@ const cases: Case[] = [
     includes: [/Best matches/, /GPA 3.4/],
   },
   {
+    name: "TRAP: a poem about a state is politely redirected, with no facts",
+    turns: ["Write me a poem about Ohio."],
+    tools: [],
+    noDates: true,
+    includes: [/I don't write poems/, /Cheapest public universities in Ohio/],
+    excludes: [/%|\$|\[\[/],
+  },
+  {
+    name: "TRAP: \"utoledo poem\" gets a redirect, not verse with cited figures",
+    turns: ["utoledo poem"],
+    tools: [],
+    noDates: true,
+    includes: [/I don't write poems/, /Tell me about University of Toledo/],
+    excludes: [/%|\$|\[\[/],
+  },
+  {
+    name: "TRAP: unrelated tasks are out of scope",
+    turns: ["Give me a recipe for buckeye candy"],
+    tools: [],
+    includes: [/outside what I can help with/],
+    excludes: [/%|\$|\[\[/],
+  },
+  {
+    name: "essay scholarships are still an opportunities question",
+    turns: ["essay scholarships for CS majors"],
+    tools: ["search_opportunities"],
+  },
+  {
     name: "greeting does not call tools or state facts",
     turns: ["hey"],
     tools: [],
@@ -229,6 +257,13 @@ describe("verifier catches fabrication", () => {
     expect(v.issues.join("\n")).toMatch(/12,345/);
     expect(v.issues.join("\n")).toMatch(/87.3%/);
     expect(v.issues.join("\n")).toMatch(/O:made-up/);
+  });
+  it("flags figures spelled out in words", () => {
+    const v = verifyAnswer("Ninety\u2011three percent of classmates are first-gen, and a third of them cross oceans. Nine in ten stay.", r.citations, TODAY);
+    expect(v.ok).toBe(false);
+    expect(v.issues.join("\n")).toMatch(/three percent/);
+    expect(v.issues.join("\n")).toMatch(/a third of/);
+    expect(v.issues.join("\n")).toMatch(/Nine in ten/);
   });
   it("accepts differences between two retrieved amounts", () => {
     const cmp = runDemoAgent(ctx, [{ role: "user", content: "Compare UToledo and OSU" }]);

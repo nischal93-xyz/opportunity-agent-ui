@@ -59,6 +59,11 @@ export async function* streamLlmAgent(
 ): AsyncGenerator<ChatEvent> {
   const citations = new Map<string, Citation>();
   const pre = runDemoAgent(ctx, messages, profile);
+  if (pre.intent === "off_topic") {
+    // Creative or unrelated asks get the fixed, polite redirect; the model is never asked.
+    yield* streamDemoAgent(ctx, messages, profile);
+    return;
+  }
   for (const c of pre.citations) citations.set(c.id, c);
   const retrieved = pre.tools.map((t) => ({ tool: t.name, args: t.args, result: runTool(ctx, t.name, t.args).result }));
 
