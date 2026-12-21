@@ -29,5 +29,10 @@ describe("answer markdown", () => {
     expect(out).not.toContain("search_opportunities");
     expect(out).not.toContain("[[");
   });
+  it("links bare school domains", () => {
+    const out = html("Website: umich.edu and www.osu.edu/admissions.");
+    expect(out).toContain('href="https://umich.edu"');
+    expect(out).toContain('href="https://www.osu.edu/admissions"');
+  });
 });
 

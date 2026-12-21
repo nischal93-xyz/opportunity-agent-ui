@@ -21,7 +21,7 @@ export interface MdProps {
 
 type Cites = Map<string, { n: number; c?: Citation }>;
 
-const INLINE = /(\[\[(?:U\d+|O:[a-z0-9-]+)\]\]|\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)\s]+\)|<(?:https?:\/\/|www\.)[^\s<>]+>|https?:\/\/[^\s)|<>]+|\*[^*\s][^*]*\*)/g;
+const INLINE = /(\[\[(?:U\d+|O:[a-z0-9-]+)\]\]|\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)\s]+\)|<(?:https?:\/\/|www\.)[^\s<>]+>|https?:\/\/[^\s)|<>]+|\b(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:edu|gov)(?:\/[^\s)|<>]*)?|\*[^*\s][^*]*\*)/g;
 
 function CitationChip({ n, c, onCite }: { n: number; c: Citation; onCite: (c: Citation) => void }) {
   return (
@@ -78,6 +78,11 @@ function Inline({ text, cites, onCite, badged }: { text: string; cites: Cites; o
         if (auto) {
           const href = auto[1].startsWith("www.") ? `https://${auto[1]}` : auto[1];
           return <a key={i} href={href} target="_blank" rel="noopener noreferrer">{auto[1].replace(/^https?:\/\//, "").replace(/\/$/, "")}</a>;
+        }
+        // Bare school domains such as "umich.edu" or "www.osu.edu/admissions".
+        if (/^(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:edu|gov)(?:\/[^\s)|<>]*)?$/.test(p)) {
+          const clean = p.replace(/[.,]$/, "");
+          return <Fragment key={i}><a href={`https://${clean}`} target="_blank" rel="noopener noreferrer">{clean.replace(/\/$/, "")}</a>{p.slice(clean.length)}</Fragment>;
         }
         if (/^https?:\/\//.test(p)) {
           const clean = p.replace(/[.,]$/, "");

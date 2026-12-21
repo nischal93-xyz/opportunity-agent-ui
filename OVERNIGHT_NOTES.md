@@ -21,7 +21,8 @@
 - The live model gets a per-turn checklist from the planner (parts, budget, rule-bending,
   city matches, assumed school names) so it covers every part too.
 - Bracket notes that aren't citation markers ("[[search result shows 0]]") are hidden.
-- Checks: lint, typecheck, 99 unit/eval/API tests, 50 Playwright tests, build.
+- The checklist tells the model when a named program is not in the records (so it never says "no deadline listed" for a made-up award) and which school a bare state name was read as. Bare .edu/.gov domains are linked.
+- Checks: lint, typecheck, 101 unit/eval/API tests, 50 Playwright tests, build.
 
 ## Off-topic and creative requests (Dec 21, 2026, from a live test)
 
