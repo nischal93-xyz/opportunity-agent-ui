@@ -106,9 +106,9 @@ Optional environment variables (copy `.env.example` to `.env.local`):
 ```bash
 npm run lint
 npm run typecheck
-npm test             # 85 unit, eval and API tests
+npm test             # 97 unit, eval and API tests
 npm run build
-npm run test:e2e     # 46 Playwright tests (desktop + mobile), incl. axe accessibility scans
+npm run test:e2e     # 50 Playwright tests (desktop + mobile), incl. axe accessibility scans
 npm run eval         # just the agent eval suite (15 prompts, 5 of them traps)
 ```
 

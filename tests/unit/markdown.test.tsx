@@ -17,4 +17,11 @@ describe("answer markdown", () => {
       expect(out).toContain('data-testid="citation-chip"');
     }
   });
+  it("renders <url> autolinks without the angle brackets in the href", () => {
+    const out = html("Website: <https://miamioh.edu/> and <www.fiu.edu/>");
+    expect(out).toContain('href="https://miamioh.edu/"');
+    expect(out).toContain('href="https://www.fiu.edu/"');
+    expect(out).not.toContain("%3E");
+    expect(out).not.toContain("&lt;");
+  });
 });

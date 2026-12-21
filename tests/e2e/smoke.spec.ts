@@ -116,6 +116,24 @@ test.describe("chat", () => {
     await expect(answer).toContainText(/isn't in my verified database/);
   });
 
+  test("chit-chat shows no search step", async ({ page }) => {
+    await open(page);
+    await ready(page);
+    await page.getByTestId("composer").fill("u are bad");
+    await page.getByTestId("composer").press("Enter");
+    const answer = page.getByTestId("assistant-message").last();
+    await expect(answer.getByRole("button", { name: "Copy answer" })).toBeAttached({ timeout: 20_000 });
+    await expect(answer).not.toContainText(/Searched|Looked up/);
+  });
+
+  test("4-year cost math passes the fact check", async ({ page }) => {
+    await open(page);
+    await ready(page);
+    const answer = await ask(page, "Which is cheaper over 4 years, OSU in-state or Michigan out-of-state? Show the math");
+    await expect(answer).toContainText("× 4 =");
+    await expect(answer.getByTestId("verify-ok")).toBeVisible();
+  });
+
   test("a poem request is redirected with no grounded badge or raw markers", async ({ page }) => {
     await open(page);
     await ready(page);

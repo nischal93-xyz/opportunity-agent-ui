@@ -56,7 +56,11 @@ function evidenceText(c: Citation): string {
   return [c.title, c.subtitle, ...c.facts.map((f) => `${f.label}: ${f.value}`)].join("\n");
 }
 
-export function verifyAnswer(answer: string, citations: Citation[], today: string): VerifyResult {
+/**
+ * `question` is the student's own message: a budget or cap they typed ("under $10k") may be
+ * repeated back without a record behind it.
+ */
+export function verifyAnswer(answer: string, citations: Citation[], today: string, question = ""): VerifyResult {
   const issues: string[] = [];
   const evidence = citations.map(evidenceText).join("\n");
   const ids = new Set(citations.map((c) => c.id));
@@ -75,16 +79,25 @@ export function verifyAnswer(answer: string, citations: Citation[], today: strin
     if (!ok) issues.push(`Date "${d.raw}" is not in any retrieved record`);
   }
 
-  // Money: values in evidence, or the difference of two of them.
-  const money = new Set(extractMoney(evidence));
-  const list = [...money];
-  const moneyOk = (n: number) =>
-    money.has(n) || list.some((a) => list.some((b) => a > b && Math.abs(a - b - n) <= 1));
+  // Money: values in evidence (or the question), multi-year multiples of them (tuition x 4),
+  // and sums or differences of values already accepted, so shown arithmetic checks out.
+  const base = [...new Set([...extractMoney(evidence), ...extractMoney(question)])];
+  const accepted = new Set<number>(base);
+  for (const v of base) for (let k = 2; k <= 10; k++) accepted.add(v * k);
+  const near = (a: number, b: number, tol: number) => Math.abs(a - b) <= tol;
+  const moneyOk = (n: number) => {
+    if ([...accepted].some((v) => near(v, n, 1))) return true;
+    const list = [...accepted];
+    return list.some((a) => list.some((b) => a > b && (near(a - b, n, 2) || near(a + b, n, 2))));
+  };
   const amounts = extractMoney(answer);
-  for (const n of amounts) if (!moneyOk(n)) issues.push(`Amount "$${n.toLocaleString("en-US")}" is not in any retrieved record`);
+  for (const n of amounts) {
+    if (moneyOk(n)) accepted.add(n);
+    else issues.push(`Amount "$${n.toLocaleString("en-US")}" is not in any retrieved record`);
+  }
 
   // Percentages: as printed in the evidence, also allowing whole-number rounding.
-  const pcts = extractPercents(evidence);
+  const pcts = [...extractPercents(evidence), ...extractPercents(question)];
   const pctOk = (p: number) => pcts.some((q) => Math.abs(q - p) < 0.051 || Math.round(q) === p);
   const percents = extractPercents(answer);
   for (const p of percents) if (!pctOk(p)) issues.push(`Percentage "${p}%" is not in any retrieved record`);
@@ -96,7 +109,7 @@ export function verifyAnswer(answer: string, citations: Citation[], today: strin
 
   return {
     ok: issues.length === 0,
-    issues,
+    issues: [...new Set(issues)],
     checked: { dates: dates.length, money: amounts.length, percents: percents.length, citations: markers.length },
   };
 }

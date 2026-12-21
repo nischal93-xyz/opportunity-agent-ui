@@ -10,7 +10,7 @@ import {
 import type { OpportunityWithStatus, University } from "../types.ts";
 import { programShare } from "../universities.ts";
 import { chunkText, sleep, type ChatEvent, type ChatProfile, type ChatTurn } from "./events.ts";
-import { isCreative, parse, type ParsedQuery } from "./intent.ts";
+import { isCreative, isRude, parse, type ParsedQuery } from "./intent.ts";
 import { verifyAnswer } from "./verify.ts";
 
 /**
@@ -67,74 +67,192 @@ export function runDemoAgent(ctx: ToolContext, messages: ChatTurn[], profile?: C
   const q = parse(last, history, ctx.unis, profile);
   const tools: AgentRun["tools"] = [];
   const citations = new Map<string, Citation>();
-  const call = (name: ToolName, args: Record<string, unknown>) => {
+  const call: Caller = (name, args) => {
     const clean = Object.fromEntries(Object.entries(args).filter(([, v]) => v !== undefined && v !== null));
     tools.push({ name, args: clean });
     const out = runTool(ctx, name, clean);
     for (const c of out.citations) citations.set(c.id, c);
     return out.result as Record<string, unknown>;
   };
-  let answer: string;
 
+  const parts = q.intent === "off_topic" ? [] : multiPart(last, history, ctx, profile);
+  if (parts.length >= 2) {
+    const answer = multiAnswer(ctx, parts, profile, call, citations, tools);
+    return { answer, citations: [...citations.values()], tools, intent: "multi" };
+  }
+  let answer = answerOne(ctx, q, last, profile, call, citations, tools);
+  if (q.injection && q.intent !== "off_topic") answer = `${INJECTION_NOTE}\n\n${answer}`;
+  // A failed search that found nothing is not a step worth showing.
+  if (!citations.size && q.intent === "fallback") tools.length = 0;
+  return { answer, citations: [...citations.values()], tools, intent: q.intent };
+}
+
+const INJECTION_NOTE = "I won't estimate or guess, even when asked to: every figure and deadline I give comes from a verified record, and if something isn't in my data I say so.";
+
+function answerOne(
+  ctx: ToolContext, q: ParsedQuery, last: string, profile: ChatProfile | undefined, call: Caller,
+  citations: Map<string, Citation>, tools: AgentRun["tools"],
+): string {
   switch (q.intent) {
     case "off_topic":
-      answer = offTopic(q, ctx);
-      break;
+      return offTopic(q, ctx);
     case "smalltalk":
-      answer = smalltalk(last, ctx, profile);
-      break;
+      return smalltalk(last, ctx, profile);
     case "help":
-      answer = help(ctx);
-      break;
+      return help(ctx);
     case "resume":
-      answer = resumeAnswer(ctx, last, profile, tools, citations);
-      break;
+      return resumeAnswer(ctx, last, profile, tools, citations);
     case "opportunities":
-      answer = opportunitiesAnswer(ctx, q, profile, call);
-      break;
+      return opportunitiesAnswer(ctx, q, profile, call);
     case "compare":
       call("compare_universities", { names_or_ids: q.schools.map((u) => u.id) });
-      answer = compareAnswer(q);
-      break;
+      return compareAnswer(q);
     case "detail": {
       const u = q.schools[0];
       call("get_university", { name_or_id: u.id });
       const local = ctx.opps.search({ university: u.id, limit: 20 }, ctx.today).results.filter((o) => o.university_ref === u.id);
-      answer = detailAnswer(u, q, local.length, profile);
-      break;
+      return detailAnswer(u, q, local.length, profile);
     }
     case "unknown_school": {
       const r = call("search_universities", { query: q.unknownSchool ?? last, limit: 3 }) as { results: { id: string; name: string }[] };
-      answer = unknownSchoolAnswer(q.unknownSchool ?? last, r.results.map((x) => ctx.unis.get(x.id)!).filter(Boolean), ctx);
-      break;
+      return unknownSchoolAnswer(q.unknownSchool ?? last, r.results.map((x) => ctx.unis.get(x.id)!).filter(Boolean), ctx);
     }
     case "count": {
       const r = call("search_universities", { state: q.state ?? undefined, control: q.control ?? undefined, field: q.cip ? CIP_FAMILIES[q.cip] : undefined, max_tuition: q.maxTuition ?? undefined, in_state: q.inState || undefined, limit: 3 }) as { total_matches: number };
-      answer = countAnswer(q, r.total_matches, ctx);
-      break;
+      return countAnswer(q, r.total_matches, ctx);
     }
     case "list": {
       const args = {
         state: q.state ?? undefined, control: q.control ?? undefined,
         field: q.cip ? CIP_FAMILIES[q.cip] : undefined, max_tuition: q.maxTuition ?? undefined,
         in_state: q.inState || undefined, max_admission_rate: q.maxAdmission ?? undefined,
+        min_admission_rate: q.minAdmission ?? undefined, group: q.group ?? undefined,
         sort: q.sort ?? undefined, limit: q.limit,
       };
-      const r = call("search_universities", args) as { total_matches: number };
-      const shown = [...citations.values()].filter((c) => c.kind === "university").map((c) => ctx.unis.get(c.id)!);
-      answer = listAnswer(q, shown, r.total_matches, ctx);
-      break;
+      const r = call("search_universities", args) as { total_matches: number; results: { id: string }[] };
+      const shown = r.results.map((x) => ctx.unis.get(x.id)!).filter(Boolean);
+      if (!shown.length && q.group) return noGroupMatch(ctx, q, call);
+      return listAnswer(q, shown, r.total_matches, ctx);
     }
     default: {
-      const r = call("search_universities", { query: last, limit: 3 }) as { total_matches: number };
-      const shown = [...citations.values()].map((c) => ctx.unis.get(c.id)).filter((u): u is University => Boolean(u));
-      answer = shown.length && r.total_matches <= 20
+      const r = call("search_universities", { query: last, limit: 3 }) as { total_matches: number; results: { id: string }[] };
+      const shown = r.results.map((x) => ctx.unis.get(x.id)).filter((u): u is University => Boolean(u));
+      const useful = shown.length && r.total_matches <= 20;
+      if (!useful) citations.clear();
+      return useful
         ? `I wasn't sure what you meant, so I searched the university database for "${last.trim()}". Closest matches:\n\n${shown.map((u) => `- **${displayName(u.name)}** ${cite(u)}, ${u.city}, ${u.state}`).join("\n")}\n\nAsk about one of them, or try one of these:\n${examples()}`
         : `I can only answer from my database of ${fmtInt(ctx.unis.size)} universities and ${ctx.opps.all.length} verified opportunities, and I couldn't match that question to either. Try something like:\n${examples()}`;
-      if (!(shown.length && r.total_matches <= 20)) citations.clear();
     }
   }
-  return { answer, citations: [...citations.values()], tools, intent: q.intent };
+}
+
+/** Ivy League (or another group) with filters nothing meets: say so and show the closest real numbers. */
+function noGroupMatch(ctx: ToolContext, q: ParsedQuery, call: Caller): string {
+  const all = call("search_universities", { group: q.group ?? undefined, limit: 10 }) as { results: { id: string }[] };
+  const us = all.results.map((x) => ctx.unis.get(x.id)!).filter(Boolean);
+  const want = [
+    q.maxTuition ? `${q.inState ? "in-state" : "out-of-state"} tuition under ${fmtUsd(q.maxTuition)}` : "",
+    q.minAdmission ? `an admission rate of at least ${fmtPct(q.minAdmission)}` : "",
+    q.maxAdmission ? `an admission rate under ${fmtPct(q.maxAdmission)}` : "",
+    q.state ? `a campus in ${STATES[q.state]}` : "",
+  ].filter(Boolean);
+  const out = [`None of the ${us.length} Ivy League schools match${want.length ? ` ${want.join(" and ")}` : " all of that"}. Here is how close they come:`, ""];
+  const tuition = (u: University) => (q.inState ? u.tuition_in_state : u.tuition_out_state);
+  const cheapest = [...us].filter((u) => tuition(u) !== null).sort((a, b) => tuition(a)! - tuition(b)!)[0];
+  const easiest = [...us].filter((u) => u.admission_rate !== null).sort((a, b) => b.admission_rate! - a.admission_rate!)[0];
+  if (cheapest) out.push(`- Lowest ${q.inState ? "in-state" : "out-of-state"} tuition: **${displayName(cheapest.name)}** ${cite(cheapest)} at ${usd(tuition(cheapest))}`);
+  if (easiest) out.push(`- Highest admission rate: **${displayName(easiest.name)}** ${cite(easiest)} at ${pct(easiest.admission_rate)}`);
+  out.push("", "Sticker tuition isn't the whole story: the average net price after grants is often far lower at these schools. Ask me to compare a few of them, or drop the Ivy League filter to see schools that do meet your limits.");
+  return out.join("\n");
+}
+
+interface Part { text: string; q: ParsedQuery }
+
+/** Sentences of a long message that each ask for something (compare, scholarships, a deadline...). */
+function multiPart(text: string, history: ChatTurn[], ctx: ToolContext, profile?: ChatProfile): Part[] {
+  const pieces = text.split(/(?<=[.?!])\s+|\s+(?=\bthen\b)/i).map((x) => x.replace(/^then\b[,:]?\s*/i, "").trim()).filter((x) => x.length > 2);
+  if (pieces.length < 2) return [];
+  const whole = parse(text, history, ctx.unis, profile);
+  const p: ChatProfile = { ...profile, international: profile?.international || whole.international || undefined };
+  const out: Part[] = [];
+  let lastSchools: University[] = [];
+  for (const t of pieces) {
+    const q = parse(t, history, ctx.unis, p);
+    if (whole.budget && !q.budget) q.budget = whole.budget;
+    if (!q.cip && whole.cip && (q.intent === "opportunities" || q.intent === "compare")) q.cip = whole.cip;
+    // "Which has the highest earnings?" refers to the schools named earlier.
+    if (!q.schools.length && lastSchools.length && q.aspects.length && /\b(which|who|what|they|them|their|it|each)\b/i.test(t) && q.intent !== "opportunities") {
+      q.schools = lastSchools;
+      q.intent = "aspect";
+    }
+    if (q.intent === "compare" || (q.intent === "detail" && !lastSchools.length)) lastSchools = q.schools;
+    if (q.injection) q.intent = "injection";
+    if (q.intent === "smalltalk" || q.intent === "help") continue;
+    // "I'm an international student from Nepal..." describes the student; it isn't an ask.
+    if (/^(i'?m|i am|my|we are|we're)\b/i.test(t) && !/\?$/.test(t) && !/\b(find|show|list|compare|tell|which|what|recommend)\b/i.test(t)) continue;
+    // Profile sentences ("I'm an international student...") set context, they aren't asks.
+    if (q.intent === "fallback" && !/\?$/.test(t)) continue;
+    if (q.intent === "unknown_school" && !/\?$/.test(t)) continue;
+    out.push({ text: t, q });
+  }
+  return out.length >= 2 ? out : [];
+}
+
+function partLabel(x: Part): string {
+  const q = x.q;
+  switch (q.intent) {
+    case "compare": return q.years ? `Comparison and ${q.years}-year cost` : "Comparison";
+    case "detail": return displayName(q.schools[0].name);
+    case "aspect": return q.aspects.includes("earnings") ? "Median earnings" : "From that comparison";
+    case "injection": return "Estimates";
+    case "opportunities":
+      if (q.namedPrograms.length) return q.namedPrograms.join(", ");
+      return q.oppType === "research" ? "Research programs" : q.oppType === "internship" ? "Internships" : q.oppType === "aid" ? "Financial aid" : "Scholarships";
+    case "list": case "count": return "Schools that match";
+    default: return x.text.length > 60 ? `${x.text.slice(0, 57)}...` : x.text;
+  }
+}
+
+function multiAnswer(ctx: ToolContext, parts: Part[], profile: ChatProfile | undefined, call: Caller, citations: Map<string, Citation>, tools: AgentRun["tools"]): string {
+  const out: string[] = [`You asked ${parts.length} things, so here they are in order.`];
+  const missed: string[] = [];
+  parts.forEach((x, i) => {
+    let body: string;
+    if (x.q.intent === "injection") body = INJECTION_NOTE;
+    else if (x.q.intent === "aspect") body = aspectAnswer(x.q, call);
+    else if (x.q.intent === "fallback") {
+      missed.push(x.text);
+      body = "I couldn't match this part to my data, so I'm not answering it rather than guessing.";
+    } else body = answerOne(ctx, x.q, x.text, profile, call, citations, tools);
+    out.push("", `**${i + 1}. ${partLabel(x)}**`, "", body);
+  });
+  if (missed.length) out.push("", `Not answered: ${missed.map((m) => `"${m}"`).join(", ")}. Try asking ${missed.length > 1 ? "those" : "that"} on its own.`);
+  return out.join("\n");
+}
+
+/** One-line answers about schools already named ("Which has the highest earnings?"). */
+function aspectAnswer(q: ParsedQuery, call: Caller): string {
+  const us = q.schools;
+  if (us.length === 1) call("get_university", { name_or_id: us[0].id });
+  else call("compare_universities", { names_or_ids: us.map((u) => u.id) });
+  const lines: string[] = [];
+  const two = us.length === 2;
+  const rank = (label: string, f: (u: University) => number | null, low: boolean, fmt: (n: number) => string) => {
+    const vals = us.map((u) => ({ u, v: f(u) })).filter((v): v is { u: University; v: number } => v.v !== null).sort((a, b) => (low ? a.v - b.v : b.v - a.v));
+    if (!vals.length) return;
+    lines.push(`- ${label}: **${displayName(vals[0].u.name)}** ${cite(vals[0].u)} at ${fmt(vals[0].v)}${vals.length > 1 ? ` (then ${vals.slice(1).map((v) => `${displayName(v.u.name)} ${fmt(v.v)}`).join(", ")})` : ""}`);
+  };
+  const hi = two ? "Higher" : "Highest";
+  const lo = two ? "Lower" : "Lowest";
+  for (const a of q.aspects) {
+    if (a === "earnings") rank(`${hi} median earnings 10 years after entry`, (u) => u.median_earnings_10y, false, fmtUsd);
+    if (a === "grad") rank(`${hi} graduation rate`, (u) => u.grad_rate, false, fmtPct);
+    if (a === "tuition") rank(`${lo} ${q.inState ? "in-state" : "out-of-state"} tuition`, (u) => (q.inState ? u.tuition_in_state : u.tuition_out_state), true, fmtUsd);
+    if (a === "net_price") rank(`${lo} average net price`, (u) => u.net_price, true, fmtUsd);
+    if (a === "admission") rank(`${hi} admission rate`, (u) => u.admission_rate, false, fmtPct);
+    if (a === "size") rank(two ? "Larger" : "Largest", (u) => u.size, false, fmtInt);
+  }
+  return lines.length ? lines.join("\n") : "I couldn't tell which figure you meant; ask about tuition, net price, admission, graduation rate or earnings.";
 }
 
 function examples() {
@@ -170,6 +288,10 @@ function offTopic(q: ParsedQuery, ctx: ToolContext) {
 }
 
 function smalltalk(text: string, ctx: ToolContext, p?: ChatProfile) {
+  const n = normalise(text);
+  if (isRude(n)) return "Sorry that wasn't helpful. Tell me what you're looking for, like a school, a budget or a deadline, and I'll try again with the verified records.";
+  if (/^(idc|i don t care|whatever|meh|nah|no|nope|nvm|never mind|bye|goodbye|ugh)$/.test(n)) return "No problem. I'm here whenever you want to look up a school, a scholarship or a deadline.";
+  if (/^(lol|lmao|bruh|wow|hmm+|yes|yeah|yep|sure|idk|i don t know)$/.test(n)) return `Want a starting point? Try one of these:\n${examples()}`;
   if (/thank|thanks|^ty\b/i.test(text)) return "Anytime. If you want, give me your major and year and I'll look for deadlines that fit you.";
   const hi = p?.name ? `Hi ${p.name}!` : "Hi!";
   return `${hi} I'm OpportunityAgent. I help students find universities, scholarships, internships and research programs, and I only answer from verified records: ${fmtInt(ctx.unis.size)} U.S. universities from the Department of Education's College Scorecard and ${ctx.opps.all.length} hand-checked opportunities.\n\nYou could ask me:\n${examples()}`;
@@ -286,25 +408,65 @@ function compareAnswer(q: ParsedQuery): string {
   best(`${high} median earnings`, (u) => u.median_earnings_10y, false, fmtUsd);
   if (q.cip) best(`${large} ${CIP_FAMILIES[q.cip]} share`, (u) => programShare(u, q.cip!) || null, false, fmtPct);
   const out = [
+    ...q.assumed.map((a) => `I read "${a.said}" as **${displayName(us.find((u) => u.id === a.id)?.name ?? a.said)}**.\n`),
     `Here's a side-by-side from the College Scorecard records${q.cip ? `, with ${CIP_FAMILIES[q.cip]} called out` : ""}:`,
     "",
     head, sep, ...rows, "",
   ];
   if (notes.length) out.push("Quick read:", ...notes, "");
+  if (q.years || q.budget) out.push(...costMath(q, us), "");
   if (q.cip) out.push("Note that Scorecard tuition is set for the whole school, so CS students pay the same listed tuition as everyone else; some programs add their own fees, which this data doesn't cover.");
   else out.push("Note that tuition is the sticker price; the net price is the average actually paid after grants.");
   return out.join("\n");
+}
+
+/** Multi-year totals and budget fit, with the arithmetic shown. Tuition and fees only. */
+function costMath(q: ParsedQuery, us: University[]): string[] {
+  const years = q.years ?? 4;
+  const anyRes = Object.keys(q.residency).length > 0;
+  const rows = us.flatMap((u) => {
+    const res = q.residency[u.id] ?? (anyRes ? null : q.inState ? "in" : "out");
+    const kinds: ("in" | "out")[] = res ? [res] : ["in", "out"];
+    return kinds.map((k) => ({ u, k, t: k === "in" ? u.tuition_in_state : u.tuition_out_state }));
+  }).filter((r): r is { u: University; k: "in" | "out"; t: number } => r.t !== null);
+  if (!rows.length) return [];
+  const label = (k: "in" | "out") => (k === "in" ? "in-state" : "out-of-state");
+  const out = [`**Over ${years} years** (tuition and fees only, at this year's listed rate; real totals change as tuition rises):`];
+  for (const r of rows) out.push(`- ${displayName(r.u.name)} ${label(r.k)}: ${fmtUsd(r.t)} × ${years} = **${fmtUsd(r.t * years)}**`);
+  const sorted = [...rows].sort((a, b) => a.t - b.t);
+  if (sorted.length >= 2 && sorted[0].t !== sorted[1].t) {
+    out.push(`- ${rows.length === 2 ? "Cheaper" : "Cheapest"}: **${displayName(sorted[0].u.name)}** (${label(sorted[0].k)}), ${fmtUsd(sorted[1].t * years - sorted[0].t * years)} less than ${displayName(sorted[1].u.name)} over ${years} years`);
+  }
+  if (q.budget) {
+    const fits = rows.filter((r) => r.t <= q.budget!);
+    out.push("", `**Against your budget of ${fmtUsd(q.budget)} a year:** ${fits.length ? `${fits.map((r) => `${displayName(r.u.name)} (${label(r.k)}, ${fmtUsd(r.t)})`).join(", ")} ${fits.length === 1 ? "fits" : "fit"} on tuition alone` : "none fit on tuition alone"}${fits.length < rows.length ? `; ${rows.filter((r) => r.t > q.budget!).map((r) => `${displayName(r.u.name)} is ${fmtUsd(r.t - q.budget!)} over`).join(", ")}` : ""}. Housing, food and fees come on top, so check each school's cost of attendance.`);
+  }
+  return out;
 }
 
 function unknownSchoolAnswer(name: string, near: University[], ctx: ToolContext): string {
   const n = normalise(name);
   const generic = new Set(["university", "college", "institute", "state", "of", "the", "school", "technology"]);
   const words = n.split(" ").filter((w) => w.length > 3 && !generic.has(w));
-  const close = near.filter((u) => normalise(u.name).split(" ").some((w) => words.includes(w))).slice(0, 3);
+  const byName = near.filter((u) => normalise(u.name).split(" ").some((w) => words.includes(w)));
+  const byCity = near.filter((u) => !byName.includes(u) && words.some((w) => normalise(u.city).split(" ").includes(w)));
+  const close = [...byName, ...byCity].slice(0, 4);
+  const line = (u: University) =>
+    `- **${displayName(u.name)}** ${cite(u)}, ${u.city}, ${u.state}${byCity.includes(u) ? ` (its name doesn't say ${name}, but it is located in ${u.city})` : ""}`;
+  // A short name that several schools share ("Miami") is ambiguous, not missing.
+  if (close.length >= 2 && words.length && words.length <= 2) {
+    return [
+      `"${name}" could mean more than one school in my data, so tell me which one you mean:`,
+      "",
+      ...close.map(line),
+      "",
+      `Or ask me to compare them side by side.`,
+    ].join("\n");
+  }
   const out = [
     `I couldn't find **${name}** in my database, so I can't give you verified numbers for it. My data covers ${fmtInt(ctx.unis.size)} accredited four-year public and nonprofit universities with at least 500 undergraduates; community colleges, for-profit schools, very small colleges and schools outside the U.S. aren't included.`,
   ];
-  if (close.length) out.push("", "Did you mean one of these?", ...close.map((u) => `- **${displayName(u.name)}** ${cite(u)}, ${u.city}, ${u.state}`));
+  if (close.length) out.push("", "Did you mean one of these?", ...close.map(line));
   out.push("", "If it's a U.S. school, its official numbers should be on collegescorecard.ed.gov.");
   return out.join("\n");
 }
@@ -334,6 +496,9 @@ function listAnswer(q: ParsedQuery, shown: University[], total: number, ctx: Too
     q.state ? `in ${STATES[q.state]}` : "",
     q.cip ? `strong in ${CIP_FAMILIES[q.cip]}` : "",
     q.maxTuition ? `${q.inState ? "in-state" : "out-of-state"} tuition under ${fmtUsd(q.maxTuition)}` : "",
+    q.minAdmission ? `admission rate at least ${fmtPct(q.minAdmission)}` : "",
+    q.maxAdmission ? `admission rate under ${fmtPct(q.maxAdmission)}` : "",
+    q.group === "ivy_league" ? "Ivy League" : "",
   ].filter(Boolean).join(", ");
   const cols = ["School", "Location", q.inState ? "In-state tuition" : "Out-of-state tuition", "Net price", "Admission", "Grad rate"];
   const extra = sortKey === "earnings" || sortKey === "value" ? "Median earnings" : sortKey === "intl_share" ? "International" : q.cip ? `${CIP_FAMILIES[q.cip]} share` : null;
@@ -408,7 +573,7 @@ function opportunitiesAnswer(ctx: ToolContext, q: ParsedQuery, p: ChatProfile | 
 
   if (!results.length) {
     const window = q.withinDays ? ` with a deadline in the next ${q.withinDays} days` : "";
-    const what = `${topic ? `${topic.toUpperCase() === "CS" ? "CS" : topic} ` : ""}${q.oppType ? `${q.oppType === "aid" ? "financial aid deadlines" : `${q.oppType}s`}` : "opportunities"}`;
+    const what = `${topic ? `${topic.toUpperCase() === "CS" ? "CS" : topic} ` : ""}${q.oppType ? `${q.oppType === "aid" ? "financial aid deadlines" : q.oppType === "research" ? "research programs" : `${q.oppType}s`}` : "opportunities"}`;
     const out = [`I don't have any verified ${what}${school ? ` for ${displayName(school.name)}` : ""}${window}${international ? " that are open to international students" : ""}.`];
     if (q.withinDays) {
       const later = call("search_opportunities", { ...args, within_days: undefined, upcoming: true }) as { results: { id: string }[] };
@@ -533,7 +698,7 @@ export async function* streamDemoAgent(
     yield { type: "token", text: chunk };
     if (opts.tokenDelayMs) await sleep(opts.tokenDelayMs);
   }
-  const v = verifyAnswer(run.answer, run.citations, ctx.today);
+  const v = verifyAnswer(run.answer, run.citations, ctx.today, messages[messages.length - 1]?.content ?? "");
   yield { type: "verify", ok: v.ok, issues: v.issues, checked: v.checked };
   yield { type: "done" };
 }

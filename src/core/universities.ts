@@ -58,6 +58,9 @@ const STOP_WORDS = new Set([
   "regent", "concord", "harmony", "victory", "champion", "freedom", "trinity", "providence",
 ]);
 
+/** The eight Ivy League members, by College Scorecard id. */
+export const IVY_LEAGUE = ["U217156", "U190150", "U190415", "U182670", "U166027", "U215062", "U186131", "U130794"];
+
 export interface UniversityFilters {
   state?: string;
   control?: Control;
@@ -71,6 +74,8 @@ export interface UniversityFilters {
   /** Two-digit CIP family that must be at least 3% of degrees. */
   cip?: string;
   min_intl_share?: number;
+  /** Only these university ids (a named group such as the Ivy League). */
+  ids?: string[];
 }
 
 export type SortKey =
@@ -262,6 +267,7 @@ export function programShare(u: University, cip: string): number {
 }
 
 function matchesFilters(u: University, f: UniversityFilters): boolean {
+  if (f.ids && !f.ids.includes(u.id)) return false;
   if (f.state && u.state !== f.state.toUpperCase()) return false;
   if (f.control && u.control !== f.control) return false;
   if (f.max_tuition !== undefined) {

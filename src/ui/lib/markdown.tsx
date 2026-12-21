@@ -21,7 +21,7 @@ export interface MdProps {
 
 type Cites = Map<string, { n: number; c?: Citation }>;
 
-const INLINE = /(\[\[(?:U\d+|O:[a-z0-9-]+)\]\]|\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)\s]+\)|https?:\/\/[^\s)|]+|\*[^*\s][^*]*\*)/g;
+const INLINE = /(\[\[(?:U\d+|O:[a-z0-9-]+)\]\]|\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)\s]+\)|<(?:https?:\/\/|www\.)[^\s<>]+>|https?:\/\/[^\s)|<>]+|\*[^*\s][^*]*\*)/g;
 
 function CitationChip({ n, c, onCite }: { n: number; c: Citation; onCite: (c: Citation) => void }) {
   return (
@@ -73,6 +73,12 @@ function Inline({ text, cites, onCite, badged }: { text: string; cites: Cites; o
         if (p.startsWith("`")) return <code key={i}>{p.slice(1, -1)}</code>;
         const link = p.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/);
         if (link) return <a key={i} href={link[2]} target="_blank" rel="noopener noreferrer">{link[1]}</a>;
+        // Autolinks: <https://site.edu/> or <www.site.edu/>.
+        const auto = p.match(/^<((?:https?:\/\/|www\.)[^\s<>]+)>$/);
+        if (auto) {
+          const href = auto[1].startsWith("www.") ? `https://${auto[1]}` : auto[1];
+          return <a key={i} href={href} target="_blank" rel="noopener noreferrer">{auto[1].replace(/^https?:\/\//, "").replace(/\/$/, "")}</a>;
+        }
         if (/^https?:\/\//.test(p)) {
           const clean = p.replace(/[.,]$/, "");
           return <Fragment key={i}><a href={clean} target="_blank" rel="noopener noreferrer">{clean.replace(/^https?:\/\//, "").replace(/\/$/, "")}</a>{p.slice(clean.length)}</Fragment>;

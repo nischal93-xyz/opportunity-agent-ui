@@ -58,6 +58,7 @@ export async function* streamLlmAgent(
   ctx: ToolContext, messages: ChatTurn[], profile: ChatProfile | undefined, opts: LlmAgentOptions,
 ): AsyncGenerator<ChatEvent> {
   const citations = new Map<string, Citation>();
+  const last = messages[messages.length - 1]?.content ?? "";
   const pre = runDemoAgent(ctx, messages, profile);
   if (pre.intent === "off_topic") {
     // Creative or unrelated asks get the fixed, polite redirect; the model is never asked.
@@ -67,58 +68,80 @@ export async function* streamLlmAgent(
   for (const c of pre.citations) citations.set(c.id, c);
   const retrieved = pre.tools.map((t) => ({ tool: t.name, args: t.args, result: runTool(ctx, t.name, t.args).result }));
 
-  const agent = new Agent({
-    id: "opportunity-agent",
-    name: "OpportunityAgent",
-    instructions: `${systemPrompt(ctx, profile)}\nRETRIEVED (already fetched for this turn):\n${JSON.stringify(retrieved).slice(0, 24_000)}`,
-    model: opts.model,
-    tools: buildTools(ctx, citations),
-  });
+  const instructions = `${systemPrompt(ctx, profile)}\nRETRIEVED (already fetched for this turn):\n${JSON.stringify(retrieved).slice(0, 24_000)}`;
+  const makeAgent = (withTools: boolean) =>
+    new Agent({
+      id: "opportunity-agent",
+      name: "OpportunityAgent",
+      instructions: withTools ? instructions : `${instructions}\nTools are unavailable for this reply: answer only from RETRIEVED.`,
+      model: opts.model,
+      tools: withTools ? buildTools(ctx, citations) : {},
+    });
 
   let text = "";
   let started = false;
-  try {
-    const stream = await agent.stream(
-      messages.map((m) => ({ role: m.role, content: m.content })),
-      { maxSteps: opts.maxSteps ?? 4 },
-    );
-    for await (const chunk of stream.fullStream as AsyncIterable<{ type: string; payload?: Record<string, unknown> }>) {
-      if (chunk.type === "error") throw chunk.payload?.error ?? new Error("model stream error");
-      const meaningful = chunk.type === "tool-call" || chunk.type === "tool-result" || chunk.type === "text-delta";
-      if (!started && meaningful) {
-        started = true;
-        yield { type: "meta", mode: "llm", model: opts.modelId };
-        for (const t of pre.tools) yield { type: "tool", name: t.name, args: t.args };
-        yield { type: "citations", citations: [...citations.values()] };
+  // A malformed tool call (Groq rejects it with "tool call validation failed") gets one retry
+  // without tools: the planner already retrieved what the question needs.
+  for (const withTools of [true, false]) {
+    try {
+      const stream = await makeAgent(withTools).stream(
+        messages.map((m) => ({ role: m.role, content: m.content })),
+        { maxSteps: opts.maxSteps ?? 4 },
+      );
+      for await (const chunk of stream.fullStream as AsyncIterable<{ type: string; payload?: Record<string, unknown> }>) {
+        if (chunk.type === "error") throw chunk.payload?.error ?? new Error("model stream error");
+        const meaningful = chunk.type === "tool-call" || chunk.type === "tool-result" || chunk.type === "text-delta";
+        if (!started && meaningful) {
+          started = true;
+          yield { type: "meta", mode: "llm", model: opts.modelId };
+          for (const t of pre.tools) yield { type: "tool", name: t.name, args: t.args };
+          yield { type: "citations", citations: [...citations.values()] };
+        }
+        if (chunk.type === "tool-call") {
+          yield { type: "tool", name: String(chunk.payload?.toolName), args: chunk.payload?.args ?? chunk.payload?.input };
+        } else if (chunk.type === "tool-result") {
+          yield { type: "citations", citations: [...citations.values()] };
+        } else if (chunk.type === "text-delta") {
+          const t = String(chunk.payload?.text ?? "");
+          text += t;
+          if (t) yield { type: "token", text: t };
+        }
       }
-      if (chunk.type === "tool-call") {
-        yield { type: "tool", name: String(chunk.payload?.toolName), args: chunk.payload?.args ?? chunk.payload?.input };
-      } else if (chunk.type === "tool-result") {
-        yield { type: "citations", citations: [...citations.values()] };
-      } else if (chunk.type === "text-delta") {
-        const t = String(chunk.payload?.text ?? "");
-        text += t;
-        if (t) yield { type: "token", text: t };
+      if (!text) throw new Error("model returned no text");
+      break;
+    } catch (err) {
+      if (!text && withTools && /tool call validation|tool_use_failed|failed to call a function|returned no text/i.test(describeError(err))) {
+        console.error(`[llm-agent] retrying without tools: ${describeError(err)}`);
+        continue;
       }
+      if (!text) {
+        // Nothing streamed yet: answer from the demo agent instead of failing.
+        const status = (err as { statusCode?: number })?.statusCode;
+        const notice = status === 429
+          ? "Grounded search: the AI model is busy (rate limited) right now, so this answer was assembled straight from the verified records. The facts and sources are the same."
+          : "Grounded search: the AI model didn't respond, so this answer was assembled straight from the verified records. The facts and sources are the same.";
+        const reason = describeError(err);
+        console.error(`[llm-agent] falling back to grounded search: ${reason}`);
+        if (started) {
+          // The meta event already went out as "llm": stream the grounded answer under it.
+          const run = runDemoAgent(ctx, messages, profile);
+          yield { type: "citations", citations: run.citations };
+          yield { type: "token", text: run.answer };
+          const v = verifyAnswer(run.answer, run.citations, ctx.today, last);
+          yield { type: "verify", ok: v.ok, issues: v.issues, checked: v.checked };
+          yield { type: "done" };
+          return;
+        }
+        for await (const e of streamDemoAgent(ctx, messages, profile, {}, notice)) {
+          yield e.type === "meta" ? { ...e, reason } : e;
+        }
+        return;
+      }
+      yield { type: "error", code: "model_error", message: "The answer was cut off. Try again." };
+      break;
     }
-    if (!started) throw new Error("model returned no output");
-  } catch (err) {
-    if (!text) {
-      // Nothing streamed yet: answer from the demo agent instead of failing.
-      const status = (err as { statusCode?: number })?.statusCode;
-      const notice = status === 429
-        ? "Grounded search: the AI model is busy (rate limited) right now, so this answer was assembled straight from the verified records. The facts and sources are the same."
-        : "Grounded search: the AI model didn't respond, so this answer was assembled straight from the verified records. The facts and sources are the same.";
-      const reason = describeError(err);
-      console.error(`[llm-agent] falling back to grounded search: ${reason}`);
-      for await (const e of streamDemoAgent(ctx, messages, profile, {}, notice)) {
-        yield e.type === "meta" ? { ...e, reason } : e;
-      }
-      return;
-    }
-    yield { type: "error", code: "model_error", message: "The answer was cut off. Try again." };
   }
-  const v = verifyAnswer(text, [...citations.values()], ctx.today);
+  const v = verifyAnswer(text, [...citations.values()], ctx.today, last);
   yield { type: "verify", ok: v.ok, issues: v.issues, checked: v.checked };
   yield { type: "done" };
 }

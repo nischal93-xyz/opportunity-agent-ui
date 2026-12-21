@@ -3,9 +3,9 @@ import { opportunityCitation, scopeLabel, universityCitation, type Citation } fr
 import { matchProfile, programsFor, type OpportunityMatch } from "./match.ts";
 import type { OpportunityIndex } from "./opportunities.ts";
 import { parseResumeText, type ResumeProfile } from "./resume.ts";
-import { displayName, fmtPct, fmtUsd } from "./text.ts";
+import { displayName, fmtPct, fmtUsd, normalise } from "./text.ts";
 import type { OpportunityWithStatus, University } from "./types.ts";
-import { findField, type SortKey, type UniversityIndex } from "./universities.ts";
+import { findField, IVY_LEAGUE, type SortKey, type UniversityIndex } from "./universities.ts";
 
 export interface ToolContext {
   unis: UniversityIndex;
@@ -24,15 +24,17 @@ const SORTS = ["relevance", "tuition", "net_price", "selectivity", "grad_rate", 
 
 export const toolSchemas = {
   search_universities: z.object({
-    query: z.string().max(120).optional().describe("Name or keywords, e.g. 'toledo' or 'state university'"),
-    state: z.string().length(2).optional().describe("Two-letter state code"),
-    control: z.enum(["public", "private_nonprofit"]).optional(),
-    max_tuition: z.number().int().positive().optional().describe("Maximum tuition and fees in USD"),
-    in_state: z.boolean().optional().describe("Use in-state tuition for max_tuition and sorting"),
-    max_admission_rate: z.number().min(0).max(1).optional(),
-    field: z.string().max(60).optional().describe("Field of study, e.g. 'computer science'"),
-    sort: z.enum(SORTS).optional(),
-    limit: z.number().int().min(1).max(10).optional(),
+    query: z.string().max(120).nullish().describe("Name or keywords, e.g. 'toledo' or 'state university'"),
+    state: z.string().length(2).nullish().describe("Two-letter state code"),
+    control: z.enum(["public", "private_nonprofit"]).nullish(),
+    max_tuition: z.number().int().positive().nullish().describe("Maximum tuition and fees in USD"),
+    in_state: z.boolean().nullish().describe("Use in-state tuition for max_tuition and sorting"),
+    max_admission_rate: z.number().min(0).max(1).nullish(),
+    min_admission_rate: z.number().min(0).max(1).nullish().describe("e.g. 0.9 for '90% acceptance or higher'"),
+    group: z.enum(["ivy_league"]).nullish().describe("Limit to a named group of schools"),
+    field: z.string().max(60).nullish().describe("Field of study, e.g. 'computer science'"),
+    sort: z.enum(SORTS).nullish(),
+    limit: z.number().int().min(1).max(10).nullish(),
   }),
   get_university: z.object({
     name_or_id: z.string().min(2).max(120).describe("School name, nickname (UToledo, MIT) or id like U206084"),
@@ -41,23 +43,25 @@ export const toolSchemas = {
     names_or_ids: z.array(z.string().min(2).max(120)).min(2).max(4),
   }),
   search_opportunities: z.object({
-    query: z.string().max(120).optional().describe("Keywords such as 'computer science', 'NASA', 'study abroad'"),
-    type: z.enum(["scholarship", "internship", "research", "aid"]).optional(),
-    upcoming: z.boolean().optional().describe("Only records with a published deadline that has not passed"),
-    within_days: z.number().int().min(1).max(400).optional(),
-    university: z.string().max(120).optional().describe("Include programs specific to this school"),
-    international: z.boolean().optional().describe("Hide programs limited to U.S. citizens or residents"),
-    include_expired: z.boolean().optional(),
-    limit: z.number().int().min(1).max(10).optional(),
+    query: z.string().max(120).nullish().describe("Keywords such as 'computer science', 'NASA', 'study abroad'"),
+    type: z.enum(["scholarship", "internship", "research", "aid"]).nullish(),
+    upcoming: z.boolean().nullish().describe("Only records with a published deadline that has not passed"),
+    within_days: z.number().int().min(1).max(400).nullish(),
+    university: z.string().max(120).nullish().describe("Include programs specific to this school"),
+    international: z.boolean().nullish().describe("Hide programs limited to U.S. citizens or residents"),
+    include_expired: z.boolean().nullish(),
+    limit: z.number().int().min(1).max(10).nullish(),
   }),
   match_resume_to_opportunities: z.object({
-    resume_text: z.string().max(60_000).optional().describe("Raw resume text; omit to use the uploaded resume"),
-    state: z.string().length(2).optional(),
+    resume_text: z.string().max(60_000).nullish().describe("Raw resume text; omit to use the uploaded resume"),
+    state: z.string().length(2).nullish(),
   }),
 } as const;
 
 export type ToolName = keyof typeof toolSchemas;
-export type ToolArgs<N extends ToolName> = z.infer<(typeof toolSchemas)[N]>;
+/** runTool drops nulls before parsing, so handlers never see them. */
+type NoNull<T> = { [K in keyof T]: Exclude<T[K], null> };
+export type ToolArgs<N extends ToolName> = NoNull<z.infer<(typeof toolSchemas)[N]>>;
 
 export const toolDescriptions: Record<ToolName, string> = {
   search_universities: "Search 1,385 U.S. four-year universities (College Scorecard). Filter by state, cost, selectivity and field of study, and sort.",
@@ -122,10 +126,24 @@ export function searchUniversities(ctx: ToolContext, a: ToolArgs<"search_univers
   const sort: SortKey | undefined = a.sort ?? (cip ? "program_share" : undefined);
   const r = ctx.unis.search({
     q: a.query, state: a.state?.toUpperCase(), control: a.control, max_tuition: a.max_tuition,
-    in_state: a.in_state, max_admission_rate: a.max_admission_rate, cip, sort, limit: a.limit ?? 5,
+    in_state: a.in_state, max_admission_rate: a.max_admission_rate,
+    min_admission_rate: a.min_admission_rate, ids: a.group === "ivy_league" ? IVY_LEAGUE : undefined,
+    cip, sort, limit: a.limit ?? 5,
   });
+  // Say why each school matched a name search: its name, or only its city ("Miami" -> FIU).
+  const qn = a.query ? normalise(a.query) : "";
+  const matched = (u: University) => {
+    if (!qn) return undefined;
+    if (normalise(u.name).includes(qn)) return "name";
+    if (normalise(u.city).includes(qn)) return "city";
+    return "keywords";
+  };
   return {
-    result: { total_matches: r.total, field_cip: cip ?? null, results: r.results.map(compactUniversity) },
+    result: {
+      total_matches: r.total, field_cip: cip ?? null,
+      ...(a.group === "ivy_league" ? { group: "Ivy League (8 schools)" } : {}),
+      results: r.results.map((u) => ({ ...compactUniversity(u), ...(qn ? { matched_on: matched(u) } : {}) })),
+    },
     citations: r.results.map(universityCitation),
   };
 }
@@ -203,8 +221,14 @@ export function matchResume(ctx: ToolContext, a: ToolArgs<"match_resume_to_oppor
   };
 }
 
+/** Models often send null for "not set"; treat it as missing. */
+function dropNulls(args: unknown): unknown {
+  if (!args || typeof args !== "object" || Array.isArray(args)) return args ?? {};
+  return Object.fromEntries(Object.entries(args).filter(([, v]) => v !== null && v !== undefined));
+}
+
 export function runTool(ctx: ToolContext, name: ToolName, args: unknown): ToolOutput {
-  const parsed = toolSchemas[name].parse(args ?? {});
+  const parsed = toolSchemas[name].parse(dropNulls(args));
   switch (name) {
     case "search_universities": return searchUniversities(ctx, parsed as ToolArgs<"search_universities">);
     case "get_university": return getUniversity(ctx, parsed as ToolArgs<"get_university">);

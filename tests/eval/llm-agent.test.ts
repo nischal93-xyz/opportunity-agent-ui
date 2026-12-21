@@ -109,4 +109,45 @@ describe("LLM agent (mock model)", () => {
     expect(textOf(events)).toContain("Goldwater");
     expect(events.find((e) => e.type === "verify")).toMatchObject({ ok: true });
   });
+
+  it("retries without tools when the provider rejects a malformed tool call", async () => {
+    let calls = 0;
+    const toolsSeen: number[] = [];
+    const model = new MockLanguageModelV4({
+      doStream: async (opts: { tools?: unknown[] }) => {
+        calls++;
+        toolsSeen.push(opts.tools?.length ?? 0);
+        if (calls === 1) throw Object.assign(new Error("Tool call validation failed: parameters for tool search_universities did not match schema"), { statusCode: 400 });
+        return textStep(["None of the 8 Ivy League schools match. Harvard University [[U166027]] lists $64,796."]);
+      },
+    } as never);
+    const events = await collect(streamLlmAgent(ctx, [{ role: "user", content: "Ivy League schools under $10k tuition with 90% acceptance" }], undefined, { model, modelId: "mock" }));
+    expect(calls).toBe(2);
+    expect(toolsSeen[1]).toBe(0);
+    expect(events[0]).toMatchObject({ type: "meta", mode: "llm" });
+    expect(textOf(events)).toMatch(/None of the 8 Ivy League/);
+    expect(events.find((e) => e.type === "verify")).toMatchObject({ ok: true });
+  });
+
+  it("never ends with tool steps and no answer: falls back to the grounded answer", async () => {
+    const model = new MockLanguageModelV4({
+      doStream: [toolStep("search_universities", { query: "ivy" }), { stream: simulateReadableStream({ chunks: [{ type: "finish", finishReason: { unified: "stop", raw: undefined }, usage }] }) }, textStep([""]), textStep([""])] as never,
+    });
+    const events = await collect(streamLlmAgent(ctx, [{ role: "user", content: "Ivy League schools under $10k tuition with 90% acceptance" }], undefined, { model, modelId: "mock", maxSteps: 2 }));
+    expect(textOf(events)).toMatch(/None of the 8 Ivy League schools match/);
+    expect(events.at(-1)).toMatchObject({ type: "done" });
+  });
+
+  it("accepts null tool arguments from the model", async () => {
+    const model = new MockLanguageModelV4({
+      doStream: [
+        toolStep("search_universities", { query: "toledo", state: null, control: null, limit: 3 }),
+        textStep(["The University of Toledo [[U206084]] is in Toledo, OH."]),
+      ] as never,
+    });
+    const events = await collect(streamLlmAgent(ctx, [{ role: "user", content: "schools named toledo" }], undefined, { model, modelId: "mock" }));
+    const cites = events.filter((e) => e.type === "citations").flatMap((e) => (e as { citations: { id: string }[] }).citations.map((c) => c.id));
+    expect(cites).toContain("U206084");
+    expect(events.find((e) => e.type === "verify")).toMatchObject({ ok: true });
+  });
 });

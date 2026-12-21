@@ -87,7 +87,7 @@ export default function Message({ m, streaming, isLast, onCite, onRegenerate }: 
                 <summary className="inline-flex cursor-pointer items-center gap-1.5">
                   <AlertTriangle className="size-3.5" /> {m.verify.issues.length} {m.verify.issues.length === 1 ? "claim" : "claims"} not found in the sources
                 </summary>
-                <ul className="mt-1 list-disc pl-5">{m.verify.issues.map((x) => <li key={x}>{x}</li>)}</ul>
+                <ul className="mt-1 list-disc pl-5">{[...new Set(m.verify.issues)].filter(Boolean).map((x, i) => <li key={i} className="text-muted-foreground">{x}</li>)}</ul>
               </details>
             )
           )}

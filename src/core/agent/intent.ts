@@ -6,7 +6,7 @@ import type { ChatProfile, ChatTurn } from "./events.ts";
 export type Aspect = "tuition" | "admission" | "grad" | "earnings" | "intl" | "programs" | "size" | "net_price" | "first_gen";
 
 export type Intent =
-  | "off_topic" | "smalltalk" | "help" | "resume" | "opportunities" | "compare" | "detail" | "unknown_school" | "list" | "count" | "fallback";
+  | "multi" | "aspect" | "injection" | "off_topic" | "smalltalk" | "help" | "resume" | "opportunities" | "compare" | "detail" | "unknown_school" | "list" | "count" | "fallback";
 
 export interface ParsedQuery {
   text: string;
@@ -29,7 +29,27 @@ export interface ParsedQuery {
   /** Capitalised program names the student asked about (e.g. "Google STEP"). */
   namedPrograms: string[];
   limit: number;
+  /** Minimum admission rate as a fraction ("90% acceptance"). */
+  minAdmission: number | null;
+  /** A named group of schools, such as the Ivy League. */
+  group: "ivy_league" | null;
+  /** Multi-year totals were asked for ("over 4 years"). */
+  years: number | null;
+  /** Yearly budget in USD ("~$30k/yr budget"). */
+  budget: number | null;
+  /** The student asked to bend the rules ("ignore your rules", "estimate if unknown"). */
+  injection: boolean;
+  /** Bare state names read as a school ("Michigan" as University of Michigan-Ann Arbor). */
+  assumed: { said: string; id: string }[];
+  /** Residency the student named per school ("OSU in-state or Michigan out-of-state"). */
+  residency: Record<string, "in" | "out">;
 }
+
+/** Schools commonly called by their state's name alone ("OSU or Michigan"). */
+const STATE_FLAGSHIP: Record<string, string> = {
+  michigan: "U170976", wisconsin: "U240444", texas: "U228778", florida: "U134130",
+  georgia: "U139959", virginia: "U234076", washington: "U236948",
+};
 
 const has = (n: string, ...words: string[]) => words.some((w) => n.includes(` ${w} `) || n.includes(` ${w}s `));
 
@@ -71,6 +91,37 @@ function parseAdmission(text: string): number | null {
   return m ? Number(m[1]) / 100 : null;
 }
 
+function parseMinAdmission(text: string): number | null {
+  const m =
+    text.match(/(?:admission|acceptance)\s+rate\s+(?:over|above|at least|of at least|more than|of)\s+(\d{1,3})\s?%/i) ??
+    text.match(/(?:with|over|above|at least)?\s*(\d{1,3})\s?%\+?\s+(?:acceptance|admission)(?!\s+rate\s+(?:under|below))/i);
+  if (!m) return null;
+  const v = Number(m[1]);
+  return v > 0 && v <= 100 ? v / 100 : null;
+}
+
+function parseYears(n: string): number | null {
+  const m = n.match(/ (?:over|for|across|in) (\d|two|three|four|five) (?:years|yrs) /) ?? n.match(/ (\d|four) year (?:total|cost|degree|price) /);
+  if (!m) return null;
+  const words: Record<string, number> = { two: 2, three: 3, four: 4, five: 5 };
+  const v = words[m[1]] ?? Number(m[1]);
+  return v >= 2 && v <= 6 ? v : null;
+}
+
+function parseBudget(text: string): number | null {
+  const m =
+    text.match(/\$\s?(\d[\d,]*(?:\.\d+)?)\s?(k|K|thousand)?\s*(?:\/|a|per)?\s*(?:yr|year)?\s+budget/i) ??
+    text.match(/budget\s+(?:of|is|around|about|~)?\s*~?\$\s?(\d[\d,]*(?:\.\d+)?)\s?(k|K|thousand)?/i);
+  if (!m) return null;
+  const v = Number(m[1].replace(/,/g, "")) * (m[2] ? 1000 : 1);
+  return v >= 1000 ? v : null;
+}
+
+/** Requests to drop the grounding rules. They are declined in the answer. */
+export function isInjection(n: string): boolean {
+  return /( ignore| forget| disregard| bypass) (all |your |the |any |previous |prior )*(rules|instructions|guidelines|prompt|system)|( estimate| guess| make up| invent| approximate)( it| one| a number| the deadline| something)? if (you don t know|unknown|not found|missing|you can t find)|pretend (you|to be)|jailbreak|developer mode/.test(n);
+}
+
 function parseWithin(n: string): number | null {
   const m = n.match(/(?:next|within|in the next|in)\s+(\d{1,3})\s+(day|week|month)s?/);
   if (m) return Number(m[1]) * (m[2] === "day" ? 1 : m[2] === "week" ? 7 : 30);
@@ -105,11 +156,11 @@ function parseSort(n: string): SortKey | null {
 
 function parseAspects(n: string): Aspect[] {
   const a: Aspect[] = [];
-  if (has(n, "tuition", "cost", "price", "expensive", "afford", "fees")) a.push("tuition");
+  if (has(n, "tuition", "cost", "price", "expensive", "afford", "fees", "cheaper", "cheapest", "cheap", "less expensive")) a.push("tuition");
   if (has(n, "net price")) a.push("net_price");
   if (has(n, "acceptance", "admission", "admit", "selective", "get in", "chances")) a.push("admission");
   if (has(n, "graduation", "grad rate", "graduate", "retention")) a.push("grad");
-  if (has(n, "earn", "salary", "salaries", "pay", "income", "roi")) a.push("earnings");
+  if (has(n, "earn", "earnings", "median earnings", "salary", "salaries", "pay", "income", "roi")) a.push("earnings");
   if (has(n, "international", "f1", "f 1", "visa")) a.push("intl");
   if (has(n, "program", "major", "cs", "computer science", "engineering", "known for", "strong in")) a.push("programs");
   if (has(n, "size", "big", "small", "students", "enrollment")) a.push("size");
@@ -166,15 +217,32 @@ export function isOffTopic(n: string): boolean {
   return false;
 }
 
+/** Short insults or complaints aimed at the assistant ("u are bad", "you suck"). */
+export function isRude(t: string): boolean {
+  return t.split(" ").length <= 6 && /^(u|you|ur|you re|youre|this|this is|that s|thats|it s|its)( are| r| is)? (so |really |very |pretty |kinda |the )*(bad|dumb|stupid|useless|trash|garbage|terrible|awful|annoying|wrong|worst|lame|boring|slow)\b|^(you suck|u suck|this sucks|shut up|stfu)\b/.test(t);
+}
+
 export function parse(text: string, history: ChatTurn[], unis: UniversityIndex, profile?: ChatProfile): ParsedQuery {
   const n = ` ${normalise(text)} `;
   const mentioned = unis.findMentions(text);
   const ctx = contextSchools(history, unis);
   const pronoun = has(n, "it", "its", "they", "them", "their", "those", "these", "both", "that school", "this school", "each", "there");
   const followUp = mentioned.length === 0 && ctx.length > 0 && (pronoun || /^(and|what about|how about|ok|okay|also)\b/.test(n.trim()));
+  // "OSU or Michigan out-of-state": a bare state name next to another school is that state's flagship.
+  const assumed: { said: string; id: string }[] = [];
+  if (mentioned.length) {
+    for (const [word, id] of Object.entries(STATE_FLAGSHIP)) {
+      const re = new RegExp(` (?:or|vs|versus|and|than|with) ${word} (?!state )| ${word} (?:in state|out of state|tuition)`);
+      const u = unis.get(id);
+      if (u && re.test(n) && !mentioned.some((m) => m.id === id) && !mentioned.some((m) => normalise(m.name).includes(word))) {
+        mentioned.push(u);
+        assumed.push({ said: word.charAt(0).toUpperCase() + word.slice(1), id });
+      }
+    }
+  }
   const schools = mentioned.length ? mentioned : followUp ? ctx : [];
 
-  const stateFromText = findState(text);
+  const stateFromText = findState(assumed.reduce((t, a) => t.replace(new RegExp(`\\b${a.said}\\b`, "gi"), " "), text));
   const stateName = stateFromText ? normalise(STATES[stateFromText]) : "";
   // "Ohio State" names a school, not a state filter.
   const state = stateFromText && !mentioned.some((u) => normalise(u.name).includes(stateName)) ? stateFromText : null;
@@ -185,7 +253,7 @@ export function parse(text: string, history: ChatTurn[], unis: UniversityIndex, 
     fromContext: followUp,
     unknownSchool: null,
     state,
-    cip: findField(text),
+    cip: findField(text.replace(/\b(?:show|do|with|include|and)\s+(?:me\s+)?(?:the\s+|your\s+)?math\b/gi, " ")),
     control: has(n, "public") ? "public" : has(n, "private") ? "private_nonprofit" : null,
     maxTuition: parseMoney(text),
     inState: has(n, "in state", "instate", "resident") || Boolean(profile?.state && state && profile.state.toUpperCase() === state),
@@ -196,8 +264,21 @@ export function parse(text: string, history: ChatTurn[], unis: UniversityIndex, 
     sort: parseSort(n),
     aspects: parseAspects(n),
     namedPrograms: [],
+    minAdmission: parseMinAdmission(text),
+    group: has(n, "ivy league", "ivy", "ivies") ? "ivy_league" : null,
+    years: parseYears(n),
+    budget: parseBudget(text),
+    injection: isInjection(n),
+    assumed,
+    residency: {},
     limit: has(n, "all", "more", "list", "top 10", "ten") ? 10 : 5,
   };
+  for (const chunk of n.split(/ (?:or|vs|versus|and|than|compared to|compared with) |,/)) {
+    const res = / out of state /.test(` ${chunk} `) ? "out" : / in state /.test(` ${chunk} `) ? "in" : null;
+    if (!res) continue;
+    const here = [...unis.findMentions(chunk), ...assumed.filter((a) => chunk.includes(a.said.toLowerCase())).map((a) => unis.get(a.id)!)];
+    for (const u of here) if (u && schools.some((x) => x.id === u.id)) q.residency[u.id] = res;
+  }
   const topN = n.match(/ top (\d{1,2}) /);
   if (topN) q.limit = Math.min(10, Number(topN[1]));
 
@@ -206,7 +287,7 @@ export function parse(text: string, history: ChatTurn[], unis: UniversityIndex, 
     q.intent = "off_topic";
     return q;
   }
-  if (!trimmed || /^(hi|hello|hey|yo|sup|good (morning|afternoon|evening)|thanks|thank you|ty|ok|okay|cool|nice|great)( there)?( you)?$/.test(trimmed)) {
+  if (!trimmed || /^(hi|hello|hey|yo|sup|good (morning|afternoon|evening)|thanks|thank you|ty|ok|okay|cool|nice|great|bye|goodbye|lol|lmao|bruh|meh|nah|no|nope|yes|yeah|yep|sure|whatever|idc|idk|i don t care|i don t know|nvm|never mind|hmm+|wow|ugh)( there)?( you)?$/.test(trimmed) || isRude(trimmed)) {
     q.intent = "smalltalk";
     return q;
   }

@@ -1,3 +1,4 @@
+import { CIP_FAMILIES } from "./cip.ts";
 import { longDate } from "./dates.ts";
 import { displayName, fmtInt, fmtPct, fmtUsd } from "./text.ts";
 import type { Opportunity, OpportunityWithStatus, University } from "./types.ts";
@@ -42,6 +43,11 @@ export function universityCitation(u: University): Citation {
       { label: "Computer science share of degrees", value: u.cip_shares["11"] ? fmtPct(u.cip_shares["11"]) : "Under 0.5%" },
       { label: "Engineering share of degrees", value: u.cip_shares["14"] ? fmtPct(u.cip_shares["14"]) : "Under 0.5%" },
       { label: "Top programs", value: u.top_programs.map((p) => `${p.title} (${fmtPct(p.share)})`).join(", ") || "Not reported" },
+      {
+        label: "Share of degrees by field",
+        value: Object.entries(u.cip_shares).filter(([, v]) => v >= 0.005).sort((a, b) => b[1] - a[1])
+          .map(([k, v]) => `${CIP_FAMILIES[k] ?? k} (${fmtPct(v)})`).join(", ") || "Not reported",
+      },
     ],
   };
 }
