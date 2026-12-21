@@ -26,6 +26,7 @@ export const universitySchema = z.object({
   pell_share: rate,
   sat_avg: z.number().min(400).max(1600).nullable(),
   top_programs: z.array(z.object({ cip: z.string().length(2), title: z.string(), share: z.number().min(0).max(1) })).max(5),
+  cip_shares: z.record(z.string().length(2), z.number().min(0).max(1)),
   source_url: z.url(),
   last_synced: isoDate,
 });

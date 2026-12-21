@@ -1,0 +1,99 @@
+/** The Mastra + Groq path, driven by a scripted mock model (no network, no API key). */
+import { describe, expect, it } from "vitest";
+import { MockLanguageModelV4 } from "ai/test";
+import { simulateReadableStream } from "ai";
+import { makeContext } from "../../src/core/context.ts";
+import { streamLlmAgent } from "../../src/core/agent/llm-agent.ts";
+import type { ChatEvent } from "../../src/core/agent/events.ts";
+
+const TODAY = "2026-12-21";
+const ctx = makeContext(TODAY);
+const usage = {
+  inputTokens: { total: 10, noCache: 10, cacheRead: undefined, cacheWrite: undefined },
+  outputTokens: { total: 10, text: 10, reasoning: undefined },
+};
+
+function textStep(parts: string[]) {
+  return {
+    stream: simulateReadableStream({
+      chunks: [
+        { type: "text-start", id: "t" },
+        ...parts.map((delta) => ({ type: "text-delta", id: "t", delta })),
+        { type: "text-end", id: "t" },
+        { type: "finish", finishReason: { unified: "stop", raw: undefined }, usage },
+      ],
+    }),
+  };
+}
+
+function toolStep(toolName: string, input: unknown) {
+  return {
+    stream: simulateReadableStream({
+      chunks: [
+        { type: "tool-call", toolCallId: "call-1", toolName, input: JSON.stringify(input) },
+        { type: "finish", finishReason: { unified: "tool-calls", raw: undefined }, usage },
+      ],
+    }),
+  };
+}
+
+async function collect(gen: AsyncGenerator<ChatEvent>) {
+  const events: ChatEvent[] = [];
+  for await (const e of gen) events.push(e);
+  return events;
+}
+
+const textOf = (events: ChatEvent[]) => events.filter((e) => e.type === "token").map((e) => (e as { text: string }).text).join("");
+
+describe("LLM agent (mock model)", () => {
+  it("calls a tool, streams a cited answer and passes verification", async () => {
+    const model = new MockLanguageModelV4({
+      doStream: [
+        toolStep("get_university", { name_or_id: "UToledo" }),
+        textStep(["The University of Toledo [[U206084]] ", "lists in-state tuition of $13,122 ", "and an admission rate of 92%."]),
+      ] as never,
+    });
+    const events = await collect(streamLlmAgent(ctx, [{ role: "user", content: "UToledo tuition?" }], undefined, { model, modelId: "mock" }));
+    expect(events[0]).toMatchObject({ type: "meta", mode: "llm", model: "mock" });
+    expect(events.some((e) => e.type === "tool" && e.name === "get_university")).toBe(true);
+    const cites = events.filter((e) => e.type === "citations").flatMap((e) => (e as { citations: { id: string }[] }).citations.map((c) => c.id));
+    expect(cites).toContain("U206084");
+    expect(textOf(events)).toContain("$13,122");
+    expect(events.find((e) => e.type === "verify")).toMatchObject({ ok: true });
+    expect(events.at(-1)).toEqual({ type: "done" });
+  });
+
+  it("flags a hallucinated deadline and amount", async () => {
+    const model = new MockLanguageModelV4({
+      doStream: [textStep(["UToledo [[U206084]] has a Rocket Grant due April 2, 2027 worth $9,999."])] as never,
+    });
+    const events = await collect(streamLlmAgent(ctx, [{ role: "user", content: "Tell me about UToledo" }], undefined, { model, modelId: "mock" }));
+    const v = events.find((e) => e.type === "verify") as { ok: boolean; issues: string[] };
+    expect(v.ok).toBe(false);
+    expect(v.issues.join(" ")).toMatch(/April 2, 2027/);
+    expect(v.issues.join(" ")).toMatch(/9,999/);
+  });
+
+  it("pre-retrieves records even if the model skips tools", async () => {
+    const model = new MockLanguageModelV4({ doStream: [textStep(["Here you go."])] as never });
+    const events = await collect(streamLlmAgent(ctx, [{ role: "user", content: "Compare UToledo and OSU" }], undefined, { model, modelId: "mock" }));
+    const cites = events.filter((e) => e.type === "citations").flatMap((e) => (e as { citations: { id: string }[] }).citations.map((c) => c.id));
+    expect(cites).toEqual(expect.arrayContaining(["U206084", "U204796"]));
+    const prompt = JSON.stringify((model as unknown as { doStreamCalls: unknown[] }).doStreamCalls[0]);
+    expect(prompt).toContain("RETRIEVED");
+    expect(prompt).toContain("U204796");
+  });
+
+  it("falls back to the demo agent when the model is rate limited", async () => {
+    const model = new MockLanguageModelV4({
+      doStream: async () => {
+        throw Object.assign(new Error("Too Many Requests"), { statusCode: 429 });
+      },
+    });
+    const events = await collect(streamLlmAgent(ctx, [{ role: "user", content: "Find CS scholarships due in the next 60 days" }], undefined, { model, modelId: "mock", maxSteps: 1 }));
+    expect(events[0]).toMatchObject({ type: "meta", mode: "demo" });
+    expect((events[0] as { notice?: string }).notice).toMatch(/rate limited/);
+    expect(textOf(events)).toContain("Goldwater");
+    expect(events.find((e) => e.type === "verify")).toMatchObject({ ok: true });
+  });
+});

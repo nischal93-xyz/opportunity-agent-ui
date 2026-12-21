@@ -52,6 +52,12 @@ const GENERIC = new Set([
   "global", "national", "american", "international", "online", "tech",
 ]);
 
+/** Everyday words that also happen to be distinctive parts of school names. */
+const STOP_WORDS = new Set([
+  "hope", "union", "mercy", "faith", "grace", "unity", "life", "new", "york", "liberal", "general",
+  "regent", "concord", "harmony", "victory", "champion", "freedom", "trinity", "providence",
+]);
+
 export interface UniversityFilters {
   state?: string;
   control?: Control;
@@ -103,13 +109,21 @@ export class UniversityIndex {
     this.all = universities;
     this.meta = meta;
     const coreCount = new Map<string, number>();
+    const stateWords = new Set(Object.values(STATES).map(normalise));
     universities.forEach((u, i) => {
       this.byId.set(u.id, u);
       const name = displayName(u.name);
-      const aliases = [
-        ...(u.alias ?? "").split(/\s*[|,]\s*|\s{2,}/),
-        ...(EXTRA_ALIASES[u.unitid] ?? []),
-      ]
+      const nameNorm = normalise(u.name);
+      const scorecardAliases = (u.alias ?? "")
+        .split(/\s*[|,]\s*|\s{2,}/)
+        .filter((raw) => {
+          const a = normalise(raw);
+          if (a.length < 2 || GENERIC.has(a) || stateWords.has(a)) return false;
+          // A one-word alias must be an acronym; "York" alone is too ambiguous.
+          if (!a.includes(" ")) return /^[A-Z&.-]{2,8}$/.test(raw.trim());
+          return a.split(" ").some((w) => !GENERIC.has(w) && !STOP_WORDS.has(w)) && nameNorm.length > 0;
+        });
+      const aliases = [...scorecardAliases, ...(EXTRA_ALIASES[u.unitid] ?? [])]
         .map(normalise)
         .filter((a) => a.length >= 2);
       const phrases = [...new Set([normalise(name), normalise(u.name), ...aliases])];
@@ -125,13 +139,19 @@ export class UniversityIndex {
       }
     });
     this.vocab = [...this.postings.keys()];
-    const stateWords = new Set(Object.values(STATES).map(normalise));
     this.entries.forEach((e, i) => {
       for (const p of e.phrases) {
         // Very short aliases ("ou", "ua") are only trusted as whole-message lookups.
         this.phraseIndex.push({ phrase: p, i, weight: p.split(" ").length + (p.length > 3 ? 1 : 0) });
       }
-      if (e.core && coreCount.get(e.core) === 1 && e.core.length >= 5 && !stateWords.has(e.core)) {
+      // A school's distinctive words ("purdue", "bowling green") also find it, but a single
+      // word only when the name starts with it and it isn't an everyday word.
+      const first = normalise(displayName(e.u.name)).split(" ")[0];
+      const single = e.core && !e.core.includes(" ");
+      if (
+        e.core && coreCount.get(e.core) === 1 && e.core.length >= 5 && !stateWords.has(e.core) &&
+        (!single || (first === e.core && !STOP_WORDS.has(e.core)))
+      ) {
         this.phraseIndex.push({ phrase: e.core, i, weight: 0.5 });
       }
     });
@@ -238,7 +258,7 @@ export function tuitionFor(u: University, inState?: boolean): number | null {
 }
 
 export function programShare(u: University, cip: string): number {
-  return u.top_programs.find((p) => p.cip === cip)?.share ?? 0;
+  return u.cip_shares[cip] ?? u.top_programs.find((p) => p.cip === cip)?.share ?? 0;
 }
 
 function matchesFilters(u: University, f: UniversityFilters): boolean {

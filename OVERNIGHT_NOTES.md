@@ -107,3 +107,38 @@ See `docs/architecture.md`. Short version:
   or "Requires FAFSA"); a test pins the exact set of 11 restricted programs.
 - Tests use synthetic fixtures (`tests/fixtures`, example.org URLs) for dedupe, expiry,
   staleness and validation.
+
+## Slice 4: Grounded agent
+
+- Five typed tools in `src/core/tools.ts` (zod input schemas shared by both agents):
+  `search_universities`, `get_university`, `compare_universities`,
+  `search_opportunities`, `match_resume_to_opportunities`. Each returns compact JSON for
+  the model plus `Citation` records for the UI.
+- **Kept Mastra** (`@mastra/core` 1.91 `Agent` + `createTool`) with Groq via
+  `@ai-sdk/groq`, as in v1, but it now runs inside a Vercel function per request instead
+  of a Mastra server on Railway. No Mastra memory: conversation history comes from the
+  client (localStorage), so there is no server state to lose on redeploy.
+- Default model `llama-3.3-70b-versatile` (Groq production list, Dec 2026), overridable
+  with `GROQ_MODEL`. Llama 4 Scout from v1 is no longer on the production list.
+- **Retrieve-before-answer is enforced, not requested.** Before the LLM runs, the
+  deterministic planner (`intent.ts`) runs the tools the question obviously needs and
+  injects the results into the prompt as RETRIEVED. The model can call more tools.
+- **Grounding verifier** (`verify.ts`): every date, dollar amount and percentage in the
+  final answer must appear in a retrieved record (or be the difference of two retrieved
+  amounts), and every `[[id]]` marker must match a retrieved record. Result is streamed
+  as a `verify` event; the UI shows a warning badge if it fails.
+- **Demo agent** (`demo-agent.ts`): the same planner writes the answer from templates
+  using only tool output. It is the fallback when `GROQ_API_KEY` is missing, when Groq
+  returns 429 or errors before the first token, and in the browser when no API exists.
+- Eval suite (`tests/eval`): 15 demo-agent cases (5 traps: unknown school, unknown
+  program, "make up a deadline", expired program, unannounced deadline) asserting tools,
+  citations and zero verifier issues; plus 4 Mastra tests with a scripted
+  `MockLanguageModelV4` (tool call + cited answer, hallucination caught, pre-retrieval,
+  429 fallback). The verifier caught a real bug while writing these: the detail answer
+  listed 4 programs but the citation only carried 3.
+- Name matching lessons: Scorecard ALIAS values include one-word entries like "State",
+  "York" and "California" that caused false matches; one-word aliases are now only
+  accepted when they are acronyms, and one-word "core" names only when the school's name
+  starts with them and they are not everyday words.
+- Cut: no live Groq call was possible from this sandbox (api.groq.com is not reachable
+  here), so the real-model path is covered by mock tests only. See Known bugs.

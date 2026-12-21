@@ -73,6 +73,11 @@ export function rowToUniversity(r: Row, release = SCORECARD_RELEASE): University
     .sort((a, b) => b.share - a.share)
     .slice(0, 5)
     .map((p) => ({ ...p, share: round(p.share, 4) as number }));
+  const cip_shares: Record<string, number> = {};
+  for (const cip of Object.keys(CIP_FAMILIES)) {
+    const v = num(r[`PCIP${cip}`]) ?? 0;
+    if (v >= 0.005) cip_shares[cip] = round(v, 3) as number;
+  }
   const alias = (r.ALIAS ?? "").trim();
   const hasAlias = alias !== "" && alias !== "NULL" && alias !== "NA";
   return {
@@ -97,6 +102,7 @@ export function rowToUniversity(r: Row, release = SCORECARD_RELEASE): University
     pell_share: round(num(r.PCTPELL)),
     sat_avg: num(r.SAT_AVG),
     top_programs: programs,
+    cip_shares,
     source_url: `https://collegescorecard.ed.gov/school/?${unitid}`,
     last_synced: release,
   };

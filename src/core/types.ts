@@ -29,6 +29,8 @@ export interface University {
   pell_share: number | null;
   sat_avg: number | null;
   top_programs: Program[];
+  /** Share of bachelor's degrees by CIP family, for families at 0.5% or more. */
+  cip_shares: Record<string, number>;
   source_url: string;
   last_synced: string;
 }
