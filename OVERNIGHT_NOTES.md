@@ -54,3 +54,28 @@ See `docs/architecture.md`. Short version:
   for the no-backend demo, and 1,000 to 2,000 rows search in well under 50 ms in memory.
 - Two agents behind one tool layer: a Mastra agent on Groq when `GROQ_API_KEY` is set,
   and a deterministic "demo agent" otherwise. Both go through the same verifier.
+
+## Slice 2: University data pipeline
+
+- Source: College Scorecard "Most Recent Institution-Level Data", release dated
+  **Nov 2, 2026** (`Most-Recent-Cohorts-Institution_11022026.zip`, 3,379 columns,
+  6,000+ institutions). Downloaded from the official host
+  `ed-public-download.scorecard.network` (the site moved off `app.cloud.gov`).
+- Selection rule (in `keepRow`): currently operating, main campus, predominantly
+  bachelor's, 4-year, public or private nonprofit, has an accreditor, not distance-only,
+  500+ undergrads. Result: **1,385 universities**, all of which pass the zod schema.
+- For-profit schools are left out on purpose: the target users are first generation and
+  international students, and the tool should not steer them there by default.
+- Top programs come from the `PCIPxx` columns (share of bachelor's degrees by 2-digit
+  CIP family). Field-of-study level detail (6-digit CIP, earnings by major) is a separate
+  34 MB file and is not ingested. Noted as a next step.
+- Store: a minified JSON snapshot (1.15 MB, 159 KB gzipped) plus an in-memory inverted
+  index with prefix and 1-edit typo matching. Chosen over SQLite + FTS5 because the same
+  index must run in the browser for the no-backend demo. Search + mention detection
+  runs in a few ms per query; the test asserts < 50 ms.
+- Nicknames: Scorecard's `ALIAS` column (739 schools) plus a small hand list for the
+  common ones it lacks (UToledo, OSU, UMich, UIUC, ...). Bare state names are not
+  used as aliases so "colleges in Texas" is read as a state filter.
+- Known data caveats: Scorecard tuition is the latest reported academic year, not
+  2027-28 prices; `UGDS` counts degree-seeking undergrads only, so it is lower than the
+  headline enrollment many schools publish.
