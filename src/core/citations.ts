@@ -1,5 +1,6 @@
+import { longDate } from "./dates.ts";
 import { displayName, fmtInt, fmtPct, fmtUsd } from "./text.ts";
-import type { OpportunityWithStatus, University } from "./types.ts";
+import type { Opportunity, OpportunityWithStatus, University } from "./types.ts";
 
 export interface Citation {
   /** `U206084` or `O:goldwater-2027`. */
@@ -12,6 +13,8 @@ export interface Citation {
   source_label: string;
   last_verified: string;
   facts: { label: string; value: string }[];
+  /** Opportunities only: national award or one run by a single school. */
+  scope?: "national" | "state" | "institutional";
 }
 
 const or = (v: string | null, fallback = "Not reported") => v ?? fallback;
@@ -53,9 +56,11 @@ export function opportunityCitation(o: OpportunityWithStatus): Citation {
     source_url: o.url,
     source_label: o.source_type === "government" ? "Official government page" : o.source_type === "official_pdf" ? "Official PDF" : "Official program page",
     last_verified: o.last_verified,
+    scope: o.scope,
     facts: [
       { label: "Type", value: o.type },
-      { label: "Deadline", value: o.deadline ?? "Not published" },
+      { label: "Scope", value: scopeLabel(o) },
+      { label: "Deadline", value: o.deadline ? longDate(o.deadline) : "Not published" },
       { label: "Status", value: statusLabel(o) },
       { label: "Amount", value: o.amount ?? "Not stated on source" },
       { label: "Citizenship", value: o.citizenship ?? "Not stated on source" },
@@ -63,6 +68,12 @@ export function opportunityCitation(o: OpportunityWithStatus): Citation {
       ...(o.deadline_note ? [{ label: "Timing note", value: o.deadline_note }] : []),
     ],
   };
+}
+
+export function scopeLabel(o: Pick<Opportunity, "scope" | "state" | "organization">): string {
+  if (o.scope === "institutional") return `School-specific (${o.organization.replace(/ Office of .*$/, "")})`;
+  if (o.scope === "state") return `State program${o.state ? ` (${o.state} residents)` : ""}`;
+  return "National (students at any eligible school)";
 }
 
 export function statusLabel(o: OpportunityWithStatus): string {

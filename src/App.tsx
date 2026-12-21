@@ -1,17 +1,27 @@
-import { Command, Menu, Moon, Sun } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Menu, Moon, Search, Sun } from "lucide-react";
+import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useTheme } from "@/components/theme-provider";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { cn } from "@/lib/utils";
 import type { ChatProfile, ChatTurn } from "./core/agent/events.ts";
-import { universityCitation, opportunityCitation, type Citation } from "./core/citations.ts";
-import { withStatus, isoToday } from "./core/opportunities.ts";
+import { opportunityCitation, universityCitation, type Citation } from "./core/citations.ts";
+import { localIsoDate } from "./core/dates.ts";
+import { withStatus } from "./core/opportunities.ts";
 import Composer, { type ComposerHandle } from "./ui/components/Composer.tsx";
 import EmptyState from "./ui/components/EmptyState.tsx";
 import ErrorBoundary from "./ui/components/ErrorBoundary.tsx";
 import Message from "./ui/components/Message.tsx";
-import Sidebar, { type ExploreTab } from "./ui/components/Sidebar.tsx";
+import Shortcut from "./ui/components/Shortcut.tsx";
+import Sidebar from "./ui/components/Sidebar.tsx";
 import SourceDrawer from "./ui/components/SourceDrawer.tsx";
 import type { PaletteItem } from "./ui/components/CommandPalette.tsx";
 import { chatStream, detectBackend, loadLocal, parseResumeFile, type Backend, type LocalData } from "./ui/lib/engine.ts";
+import { navigate, pathFor, setParams, useLocation, type ExploreTab } from "./ui/lib/router.ts";
 import {
   loadConversations, loadProfile, saveConversations, saveProfile, titleFrom, uid, type Conversation, type UiMessage,
 } from "./ui/lib/store.ts";
@@ -20,29 +30,46 @@ const CommandPalette = lazy(() => import("./ui/components/CommandPalette.tsx"));
 const Explorer = lazy(() => import("./ui/components/Explorer.tsx"));
 const ProfileDialog = lazy(() => import("./ui/components/ProfileDialog.tsx"));
 
-const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+function resolveRecord(id: string, data: LocalData | null, today: string): Citation | null {
+  if (!data) return null;
+  if (id.startsWith("O:")) {
+    const o = data.opps.get(id);
+    return o ? opportunityCitation(withStatus(o, today)) : null;
+  }
+  const u = data.unis.get(id);
+  return u ? universityCitation(u) : null;
+}
 
 export default function App() {
+  const loc = useLocation();
+  const { route, params } = loc;
+  const desktop = useMediaQuery("(min-width: 768px)");
+  const { resolved, toggle: toggleTheme } = useTheme();
+  const dark = resolved === "dark";
+  const today = localIsoDate();
+
   const [backend, setBackend] = useState<Backend | null>(null);
   const [data, setData] = useState<LocalData | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>(() => loadConversations());
-  const [activeId, setActiveId] = useState<string | null>(null);
   const [streamingId, setStreamingId] = useState<string | null>(null);
-  const [view, setView] = useState<"chat" | "explore">("chat");
-  const [tab, setTab] = useState<ExploreTab>("universities");
-  const [citation, setCitation] = useState<Citation | null>(null);
+  /** Citation objects seen in answers, so a chip opens instantly even before data loads. */
+  const [seen, setSeen] = useState<Record<string, Citation>>({});
   const [palette, setPalette] = useState(false);
+  const [paletteLoaded, setPaletteLoaded] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [sidebar, setSidebar] = useState(() => typeof window !== "undefined" && window.innerWidth >= 768);
+  const [sidebarDesktop, setSidebarDesktop] = useState(true);
+  const [sidebarMobile, setSidebarMobile] = useState(false);
   const [profile, setProfile] = useState<ChatProfile>(() => loadProfile());
-  const { resolved, toggle: toggleTheme } = useTheme();
-  const dark = resolved === "dark";
   const [banner, setBanner] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
   const composer = useRef<ComposerHandle>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
+  const asked = useRef<string | null>(null);
+
+  const sidebarOpen = desktop ? sidebarDesktop : sidebarMobile;
+  const setSidebarOpen = (o: boolean) => (desktop ? setSidebarDesktop(o) : setSidebarMobile(o));
 
   useEffect(() => {
     detectBackend().then(setBackend);
@@ -52,8 +79,19 @@ export default function App() {
 
   useEffect(() => saveConversations(conversations), [conversations]);
 
+  const activeId = route.view === "chat" ? route.conversation : null;
   const active = conversations.find((c) => c.id === activeId) ?? null;
+  const missingChat = route.view === "chat" && activeId !== null && !active;
   const messages = useMemo(() => active?.messages ?? [], [active]);
+
+  // Source record from the URL (?record=U206084), so a record view can be shared.
+  const recordId = params.get("record");
+  const citation = recordId ? (seen[recordId] ?? resolveRecord(recordId, data, today)) : null;
+  const openCitation = (c: Citation) => {
+    setSeen((s) => (s[c.id] ? s : { ...s, [c.id]: c }));
+    setParams({ record: c.id }, { replace: false });
+  };
+  const closeCitation = () => setParams({ record: null });
 
   useEffect(() => {
     const el = scroller.current;
@@ -63,7 +101,7 @@ export default function App() {
   const patch = (convId: string, msgId: string, f: (m: UiMessage) => UiMessage) =>
     setConversations((list) => list.map((c) => (c.id !== convId ? c : { ...c, updatedAt: Date.now(), messages: c.messages.map((m) => (m.id === msgId ? f(m) : m)) })));
 
-  const run = useCallback(async (convId: string, history: UiMessage[], prof: ChatProfile) => {
+  const run = async (convId: string, history: UiMessage[], prof: ChatProfile) => {
     const b = backend ?? (await detectBackend());
     if (!backend) setBackend(b);
     const msgId = uid();
@@ -89,27 +127,37 @@ export default function App() {
       setStreamingId(null);
       abort.current = null;
     }
-  }, [backend]);
+  };
 
-  const send = useCallback((text: string, prof: ChatProfile = profile) => {
+  const send = (text: string, prof: ChatProfile = profile) => {
     if (streamingId) return;
-    setView("chat");
     const user: UiMessage = { id: uid(), role: "user", content: text };
-    let convId = activeId;
+    let convId = route.view === "chat" ? route.conversation : null;
     let history: UiMessage[];
     if (!convId || !conversations.some((c) => c.id === convId)) {
       convId = uid();
       history = [user];
       const conv: Conversation = { id: convId, title: titleFrom(text), messages: history, updatedAt: Date.now() };
       setConversations((l) => [conv, ...l]);
-      setActiveId(convId);
+      navigate(pathFor({ view: "chat", conversation: convId }));
     } else {
       history = [...(conversations.find((c) => c.id === convId)?.messages ?? []), user];
       setConversations((l) => l.map((c) => (c.id === convId ? { ...c, messages: history } : c)));
+      if (route.view !== "chat") navigate(pathFor({ view: "chat", conversation: convId }));
     }
-    if (window.innerWidth < 768) setSidebar(false);
+    setSidebarMobile(false);
     void run(convId, history, prof);
-  }, [activeId, conversations, profile, run, streamingId]);
+  };
+
+  // /?ask=... starts a chat with that question (shareable starting point).
+  const sendAsk = useEffectEvent((ask: string) => send(ask));
+  const askParam = route.view === "chat" && !route.conversation ? params.get("ask") : null;
+  useEffect(() => {
+    if (!askParam || asked.current === askParam) return;
+    asked.current = askParam;
+    navigate("/", { replace: true });
+    sendAsk(askParam.slice(0, 4000));
+  }, [askParam]);
 
   const regenerate = () => {
     if (!active || streamingId) return;
@@ -119,13 +167,17 @@ export default function App() {
     void run(active.id, msgs.slice(0, lastUser + 1), profile);
   };
 
-  const newChat = useCallback(() => {
+  const newChat = () => {
     abort.current?.abort();
-    setActiveId(null);
-    setView("chat");
-    setCitation(null);
+    navigate("/");
+    setSidebarMobile(false);
     setTimeout(() => composer.current?.focus(), 0);
-  }, []);
+  };
+
+  const explore = (tab: ExploreTab) => {
+    navigate(pathFor({ view: "explore", tab }));
+    setSidebarMobile(false);
+  };
 
   const onUpload = () => fileInput.current?.click();
   const onFile = async (f: File | undefined) => {
@@ -146,80 +198,106 @@ export default function App() {
     }
   };
 
+  const openPalette = () => { setPaletteLoaded(true); setPalette(true); };
   const onPalette = (it: PaletteItem) => {
     setPalette(false);
-    if (it.kind === "university") setCitation(universityCitation(it.u));
-    else if (it.kind === "opportunity") setCitation(opportunityCitation(withStatus(it.o, isoToday())));
-    else if (it.kind === "chat") { setActiveId(it.conv.id); setView("chat"); }
+    if (it.kind === "university") openCitation(universityCitation(it.u));
+    else if (it.kind === "opportunity") openCitation(opportunityCitation(withStatus(it.o, today)));
+    else if (it.kind === "chat") navigate(pathFor({ view: "chat", conversation: it.conv.id }));
     else if (it.id === "new") newChat();
     else if (it.id === "theme") toggleTheme();
-    else if (it.id === "explore") { setTab("universities"); setView("explore"); }
+    else if (it.id === "explore") explore("universities");
   };
 
+  const onKey = useEffectEvent((e: KeyboardEvent) => {
+    const mod = e.metaKey || e.ctrlKey;
+    const key = e.key.toLowerCase();
+    if (mod && key === "k") { e.preventDefault(); setPaletteLoaded(true); setPalette((p) => !p); }
+    else if (mod && e.shiftKey && key === "o") { e.preventDefault(); newChat(); }
+    else if (mod && e.key === "\\") { e.preventDefault(); setSidebarOpen(!sidebarOpen); }
+    else if (e.key === "/" && !mod && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || (e.target as HTMLElement | null)?.isContentEditable)) {
+      e.preventDefault();
+      composer.current?.focus();
+    }
+  });
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const mod = e.metaKey || e.ctrlKey;
-      if (mod && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((p) => !p); }
-      else if (mod && e.shiftKey && e.key.toLowerCase() === "o") { e.preventDefault(); newChat(); }
-      else if (mod && e.key === "\\") { e.preventDefault(); setSidebar((s) => !s); }
-      else if (e.key === "Escape") { setCitation(null); setPalette(false); setProfileOpen(false); }
-      else if (e.key === "/" && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement)) {
-        e.preventDefault();
-        composer.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [newChat]);
+    const handler = (e: KeyboardEvent) => onKey(e);
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
 
-  const modeLabel = !backend ? "Connecting" : backend.kind === "local" ? "In-browser search" : backend.mode === "llm" ? "Live AI" : "Grounded demo";
-  const modeTitle = !backend ? "" : backend.kind === "local"
+  const mode = !backend ? null : backend.kind === "local" ? "local" : backend.mode;
+  const modeLabel = mode === null ? "Connecting" : mode === "local" ? "In-browser search" : mode === "llm" ? "Live AI" : "Grounded search";
+  const modeTitle = mode === null ? "Checking the server…" : mode === "local"
     ? "No server here, so answers are built in your browser from the same verified data."
-    : backend.mode === "llm" ? `Groq ${backend.model}, grounded by tools and a fact checker.` : "No AI key is configured, so answers come from the built-in grounded search.";
+    : mode === "llm" && backend?.kind === "api" ? `Groq ${backend.model}, grounded by tools and a fact checker.` : "No AI key is configured on this server, so answers come from the built-in grounded search over the same data.";
+
+  const title = route.view === "explore" ? "Explorer" : active?.title ?? null;
 
   return (
-    <div className="grain flex h-full overflow-hidden">
+    <div className="flex h-dvh overflow-hidden bg-background">
       <Sidebar
-        open={sidebar}
+        open={sidebarOpen}
+        onOpenChange={setSidebarOpen}
         conversations={conversations}
-        activeId={view === "chat" ? activeId : null}
+        activeId={activeId}
+        activeTab={route.view === "explore" ? route.tab : null}
         onNew={newChat}
-        onSelect={(id) => { setActiveId(id); setView("chat"); if (window.innerWidth < 768) setSidebar(false); }}
-        onDelete={(id) => { setConversations((l) => l.filter((c) => c.id !== id)); if (id === activeId) setActiveId(null); }}
-        onExplore={(t) => { setTab(t); setView("explore"); if (window.innerWidth < 768) setSidebar(false); }}
+        onSelect={(id) => { navigate(pathFor({ view: "chat", conversation: id })); setSidebarMobile(false); }}
+        onDelete={(id) => { setConversations((l) => l.filter((c) => c.id !== id)); if (id === activeId) navigate("/"); }}
+        onExplore={explore}
         onResume={onUpload}
         onProfile={() => setProfileOpen(true)}
-        onClose={() => setSidebar(false)}
         resumeLoaded={Boolean(profile.resume)}
         dataRelease={data?.unis.meta.data_release ?? null}
       />
       <main className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-[var(--line-soft)] px-3 sm:px-5">
-          {!sidebar && (
-            <button onClick={() => setSidebar(true)} className="rounded-md p-2 text-[var(--muted)] hover:bg-[var(--surface-2)]" aria-label="Open sidebar">
-              <Menu size={18} />
-            </button>
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b px-3 sm:px-4">
+          {!sidebarOpen && (
+            <Button variant="ghost" size="icon" className="size-8" onClick={() => setSidebarOpen(true)} aria-label="Open sidebar">
+              <Menu />
+            </Button>
           )}
-          <div className="min-w-0 flex-1 truncate text-sm text-[var(--muted)]">
-            {view === "explore" ? "Explorer" : active?.title ?? <span className="font-display text-lg italic text-[var(--fg)]">OpportunityAgent</span>}
+          <div className="min-w-0 flex-1 truncate text-sm font-medium">
+            {title ?? <span className="text-muted-foreground">OpportunityAgent</span>}
           </div>
-          <span title={modeTitle} data-testid="mode-badge" className="hidden items-center gap-1.5 rounded-full border border-[var(--line)] px-2.5 py-1 font-mono text-[0.62rem] uppercase tracking-[0.14em] text-[var(--muted)] sm:inline-flex">
-            <span className={`h-1.5 w-1.5 rounded-full ${backend?.kind === "api" && backend.mode === "llm" ? "bg-[var(--ok)]" : "bg-[var(--sky)]"}`} />
-            {modeLabel}
-          </span>
-          <button onClick={() => setPalette(true)} className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] px-2.5 py-1.5 text-xs text-[var(--muted)] hover:bg-[var(--surface-2)]" aria-label="Open command palette" data-testid="open-palette">
-            <Command size={13} /> <span className="hidden sm:inline">{isMac ? "⌘K" : "Ctrl K"}</span>
-          </button>
-          <button onClick={toggleTheme} className="rounded-full p-2 text-[var(--muted)] hover:bg-[var(--surface-2)]" aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}>
-            {dark ? <Sun size={16} /> : <Moon size={16} />}
-          </button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Badge variant="outline" className="hidden gap-1.5 font-normal text-muted-foreground sm:inline-flex" data-testid="mode-badge" tabIndex={0}>
+                <span className={cn("size-1.5 rounded-full", mode === "llm" ? "bg-success" : "bg-muted-foreground")} aria-hidden />
+                {modeLabel}
+              </Badge>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-64">{modeTitle}</TooltipContent>
+          </Tooltip>
+          <Button variant="outline" size="sm" className="gap-2 text-muted-foreground" onClick={openPalette} aria-label="Search (command palette)" data-testid="open-palette">
+            <Search />
+            <span className="hidden lg:inline">Search</span>
+            <Shortcut keys={["mod", "K"]} />
+          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="ghost" size="icon" className="size-8" onClick={toggleTheme} aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} data-testid="theme-toggle">
+                {dark ? <Sun /> : <Moon />}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{dark ? "Light mode" : "Dark mode"}</TooltipContent>
+          </Tooltip>
         </header>
 
-        <ErrorBoundary label={view === "explore" ? "The explorer" : "The chat"}>
-          {view === "explore" ? (
-            <div className="flex-1 overflow-y-auto scroll-thin">
-              <Suspense fallback={<div className="p-8"><div className="skeleton h-10 w-1/2" /></div>}>
-                <Explorer data={data} tab={tab} onTab={setTab} onOpen={setCitation} onBack={() => setView("chat")} international={Boolean(profile.international)} />
+        <ErrorBoundary label={route.view === "explore" ? "The explorer" : "The chat"}>
+          {route.view === "explore" ? (
+            <div className="flex-1 overflow-y-auto">
+              <Suspense fallback={<div className="mx-auto max-w-5xl space-y-3 p-6"><Skeleton className="h-8 w-48" /><Skeleton className="h-9 w-full" /></div>}>
+                <Explorer
+                  data={data}
+                  tab={route.tab}
+                  params={params}
+                  today={today}
+                  onTab={explore}
+                  onOpen={openCitation}
+                  onBack={() => navigate("/")}
+                />
               </Suspense>
             </div>
           ) : (
@@ -227,24 +305,32 @@ export default function App() {
               <div
                 ref={scroller}
                 onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}
-                className="flex flex-1 flex-col overflow-y-auto scroll-thin"
+                className="flex flex-1 flex-col overflow-y-auto"
               >
                 {messages.length === 0 ? (
-                  <EmptyState onPick={(p) => send(p)} onUpload={onUpload} name={profile.name} stats={data ? { universities: data.unis.size, opportunities: data.opps.all.length } : null} />
+                  <EmptyState
+                    onPick={(p) => send(p)}
+                    onUpload={onUpload}
+                    name={profile.name}
+                    missingChat={missingChat}
+                    stats={data ? { universities: data.unis.size, opportunities: data.opps.all.length } : null}
+                  />
                 ) : (
                   <div className="mx-auto w-full max-w-3xl space-y-8 px-4 py-8 sm:px-6" aria-live="polite">
                     {messages.map((m, i) => (
-                      <Message key={m.id} m={m} streaming={m.id === streamingId} isLast={i === messages.length - 1 && m.role === "assistant"} onCite={setCitation} onRegenerate={regenerate} />
+                      <Message key={m.id} m={m} streaming={m.id === streamingId} isLast={i === messages.length - 1 && m.role === "assistant"} onCite={openCitation} onRegenerate={regenerate} />
                     ))}
                   </div>
                 )}
               </div>
               {banner && (
                 <div className="mx-auto mb-2 w-full max-w-3xl px-4 sm:px-6">
-                  <div className="flex items-center justify-between rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-2 text-sm" role="status">
-                    {banner}
-                    <button onClick={() => setBanner(null)} className="text-xs text-[var(--faint)]">Dismiss</button>
-                  </div>
+                  <Alert role="status">
+                    <AlertDescription className="flex items-center justify-between gap-3">
+                      <span>{banner}</span>
+                      <Button variant="ghost" size="sm" onClick={() => setBanner(null)}>Dismiss</Button>
+                    </AlertDescription>
+                  </Alert>
                 </div>
               )}
               <Composer ref={composer} busy={Boolean(streamingId)} onSend={(t) => send(t)} onStop={() => abort.current?.abort()} onUpload={onUpload} resumeLoaded={Boolean(profile.resume)} />
@@ -255,17 +341,17 @@ export default function App() {
 
       <SourceDrawer
         citation={citation}
-        onClose={() => setCitation(null)}
-        onAsk={(c) => { setCitation(null); send(c.kind === "university" ? `Tell me about ${c.title}` : `Tell me about the ${c.title}`); }}
+        onClose={closeCitation}
+        onAsk={(c) => { setParams({ record: null }); send(c.kind === "university" ? `Tell me about ${c.title}` : `Tell me about the ${c.title}`); }}
       />
-      {palette && (
+      {paletteLoaded && (
         <Suspense fallback={null}>
-          <CommandPalette data={data} conversations={conversations} onPick={onPalette} onClose={() => setPalette(false)} />
+          <CommandPalette open={palette} onOpenChange={setPalette} data={data} conversations={conversations} onPick={onPalette} />
         </Suspense>
       )}
       {profileOpen && (
         <Suspense fallback={null}>
-          <ProfileDialog profile={profile} onClose={() => setProfileOpen(false)} onSave={(p) => { setProfile(p); saveProfile(p); setProfileOpen(false); }} />
+          <ProfileDialog open={profileOpen} onOpenChange={setProfileOpen} profile={profile} onSave={(p) => { setProfile(p); saveProfile(p); setProfileOpen(false); }} />
         </Suspense>
       )}
       <input ref={fileInput} type="file" accept=".pdf,.txt,.md,application/pdf,text/plain" className="hidden" data-testid="resume-input" onChange={(e) => onFile(e.target.files?.[0])} />

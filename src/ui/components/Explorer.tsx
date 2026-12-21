@@ -1,182 +1,266 @@
 import { ArrowLeft, Search } from "lucide-react";
 import { useMemo, useState } from "react";
-import { opportunityCitation, statusLabel, universityCitation, type Citation } from "../../core/citations.ts";
-import { isoToday, requiresUsStatus } from "../../core/opportunities.ts";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { opportunityCitation, universityCitation, type Citation } from "../../core/citations.ts";
+import { longDate } from "../../core/dates.ts";
+import { requiresUsStatus } from "../../core/opportunities.ts";
 import { displayName, fmtPct, fmtUsd, STATES } from "../../core/text.ts";
 import type { OpportunityType } from "../../core/types.ts";
 import type { SortKey } from "../../core/universities.ts";
 import type { LocalData } from "../lib/engine.ts";
-import type { ExploreTab } from "./Sidebar.tsx";
+import { EXPLORE_TABS, setParams, type ExploreTab } from "../lib/router.ts";
+import ScopeBadge from "./ScopeBadge.tsx";
+import StatusBadge from "./StatusBadge.tsx";
 
 interface Props {
   data: LocalData | null;
   tab: ExploreTab;
+  params: URLSearchParams;
+  today: string;
   onTab: (t: ExploreTab) => void;
   onOpen: (c: Citation) => void;
   onBack: () => void;
-  international: boolean;
 }
 
-const TABS: { id: ExploreTab; label: string }[] = [
-  { id: "universities", label: "Universities" },
-  { id: "scholarship", label: "Scholarships" },
-  { id: "internship", label: "Internships" },
-  { id: "research", label: "Research" },
+const TAB_LABEL: Record<ExploreTab, string> = {
+  universities: "Universities",
+  scholarships: "Scholarships",
+  internships: "Internships",
+  research: "Research",
+};
+const TAB_TYPE: Record<Exclude<ExploreTab, "universities">, OpportunityType> = {
+  scholarships: "scholarship",
+  internships: "internship",
+  research: "research",
+};
+
+const SORTS: { value: SortKey; label: string }[] = [
+  { value: "size", label: "Largest" },
+  { value: "tuition", label: "Lowest tuition" },
+  { value: "net_price", label: "Lowest net price" },
+  { value: "selectivity", label: "Most selective" },
+  { value: "grad_rate", label: "Graduation rate" },
+  { value: "earnings", label: "Earnings" },
+  { value: "value", label: "Earnings per $ of net price" },
+  { value: "intl_share", label: "Most international" },
 ];
+const SORT_KEYS = SORTS.map((s) => s.value) as string[];
 
 /**
  * Instant Explorer: read-only search over the whole snapshot, entirely in the browser.
- * It works with no API, no key and no rate limit.
+ * Every filter lives in the URL, so a filtered view can be bookmarked and shared.
  */
-export default function Explorer({ data, tab, onTab, onOpen, onBack, international }: Props) {
+export default function Explorer({ data, tab, params, today, onTab, onOpen, onBack }: Props) {
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6" data-testid="explorer">
-      <button onClick={onBack} className="mb-4 inline-flex items-center gap-2 text-sm text-[var(--muted)] hover:text-[var(--fg)]">
-        <ArrowLeft size={14} /> Back to chat
-      </button>
-      <div className="label">Instant Explorer · works offline</div>
-      <h1 className="mt-2 font-display text-4xl tracking-tight sm:text-5xl">
-        Browse the <span className="italic text-[var(--muted)]">data</span> directly.
-      </h1>
-      <div className="mt-6 flex gap-1 overflow-x-auto border-b border-[var(--line)]" role="tablist">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => onTab(t.id)}
-            className={`-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-sm ${tab === t.id ? "border-[var(--accent)] font-medium text-[var(--fg-strong)]" : "border-transparent text-[var(--muted)] hover:text-[var(--fg)]"}`}
-          >
-            {t.label}
-          </button>
-        ))}
+      <Button variant="ghost" size="sm" className="-ml-2 mb-3 text-muted-foreground" onClick={onBack}>
+        <ArrowLeft /> Back to chat
+      </Button>
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Explorer</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Browse the data directly. Works without the chat, and without a connection once loaded.</p>
+        </div>
       </div>
+      <Tabs value={tab} onValueChange={(v) => onTab(v as ExploreTab)} className="mt-5">
+        <TabsList className="w-full sm:w-fit" data-testid="explorer-tabs">
+          {EXPLORE_TABS.map((t) => (
+            <TabsTrigger key={t} value={t} className="flex-1 sm:flex-none">{TAB_LABEL[t]}</TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
       {!data ? (
-        <div className="mt-6 space-y-3">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="skeleton h-12 w-full" />)}</div>
+        <div className="mt-6 space-y-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}</div>
       ) : tab === "universities" ? (
-        <UniversityTable data={data} onOpen={onOpen} />
+        <UniversityTable data={data} params={params} onOpen={onOpen} />
       ) : (
-        <OpportunityList data={data} type={tab} onOpen={onOpen} international={international} />
+        <OpportunityList data={data} type={TAB_TYPE[tab]} params={params} today={today} onOpen={onOpen} />
       )}
     </div>
   );
 }
 
-function UniversityTable({ data, onOpen }: { data: LocalData; onOpen: (c: Citation) => void }) {
-  const [q, setQ] = useState("");
-  const [state, setState] = useState("");
-  const [control, setControl] = useState("");
-  const [max, setMax] = useState("");
-  const [inState, setInState] = useState(false);
-  const [sort, setSort] = useState<SortKey>("size");
+function UniversityTable({ data, params, onOpen }: { data: LocalData; params: URLSearchParams; onOpen: (c: Citation) => void }) {
+  const q = params.get("q") ?? "";
+  const stateParam = (params.get("state") ?? "").toUpperCase();
+  const state = stateParam in STATES ? stateParam : "";
+  const control = ["public", "private_nonprofit"].includes(params.get("control") ?? "") ? (params.get("control") as "public" | "private_nonprofit") : "";
+  const maxRaw = (params.get("maxTuition") ?? "").replace(/\D/g, "");
+  const inState = params.get("inState") === "1";
+  const sortParam = params.get("sort") ?? "size";
+  const sort = (SORT_KEYS.includes(sortParam) ? sortParam : "size") as SortKey;
   const [limit, setLimit] = useState(50);
+
   const r = useMemo(
     () => data.unis.search({
-      q: q || undefined, state: state || undefined, control: (control || undefined) as never,
-      max_tuition: max ? Number(max) : undefined, in_state: inState, sort: q && sort === "size" ? "relevance" : sort, limit,
+      q: q || undefined, state: state || undefined, control: control || undefined,
+      max_tuition: maxRaw ? Number(maxRaw) : undefined, in_state: inState, sort: q && sort === "size" ? "relevance" : sort, limit,
     }),
-    [data, q, state, control, max, inState, sort, limit],
+    [data, q, state, control, maxRaw, inState, sort, limit],
   );
-  const input = "rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-sm outline-none focus:border-[var(--accent)]";
+
   return (
-    <div className="mt-5">
+    <div className="mt-4">
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]">
-        <label className={`${input} flex min-w-0 items-center gap-2 sm:col-span-2 lg:col-span-1`}>
-          <Search size={14} className="text-[var(--faint)]" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, nickname or city" className="min-w-0 flex-1 bg-transparent outline-none" aria-label="Search universities" data-testid="explorer-search" />
-        </label>
-        <select className={`${input} min-w-0`} value={state} onChange={(e) => setState(e.target.value)} aria-label="State">
-          <option value="">All states</option>
-          {Object.entries(STATES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
-        <select className={`${input} min-w-0`} value={control} onChange={(e) => setControl(e.target.value)} aria-label="Type">
-          <option value="">Public + private</option>
-          <option value="public">Public</option>
-          <option value="private_nonprofit">Private nonprofit</option>
-        </select>
-        <input className={`${input} w-full min-w-0`} value={max} onChange={(e) => setMax(e.target.value.replace(/\D/g, ""))} placeholder="Max tuition $" inputMode="numeric" aria-label="Maximum tuition" />
-        <select className={`${input} min-w-0`} value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label="Sort">
-          <option value="size">Largest</option>
-          <option value="tuition">Lowest tuition</option>
-          <option value="net_price">Lowest net price</option>
-          <option value="selectivity">Most selective</option>
-          <option value="grad_rate">Graduation rate</option>
-          <option value="earnings">Earnings</option>
-          <option value="value">Earnings per $ of net price</option>
-          <option value="intl_share">Most international</option>
-        </select>
+        <div className="relative sm:col-span-2 lg:col-span-1">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={q}
+            onChange={(e) => setParams({ q: e.target.value })}
+            placeholder="Search by name, nickname or city"
+            className="pl-8"
+            aria-label="Search universities"
+            data-testid="explorer-search"
+          />
+        </div>
+        <Select value={state || "all"} onValueChange={(v) => setParams({ state: v === "all" ? null : v })}>
+          <SelectTrigger className="w-full" aria-label="State" data-testid="filter-state"><SelectValue /></SelectTrigger>
+          <SelectContent className="max-h-72">
+            <SelectItem value="all">All states</SelectItem>
+            {Object.entries(STATES).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <Select value={control || "all"} onValueChange={(v) => setParams({ control: v === "all" ? null : v })}>
+          <SelectTrigger className="w-full" aria-label="Public or private" data-testid="filter-control"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Any type</SelectItem>
+            <SelectItem value="public">Public</SelectItem>
+            <SelectItem value="private_nonprofit">Private nonprofit</SelectItem>
+          </SelectContent>
+        </Select>
+        <Input
+          value={maxRaw}
+          onChange={(e) => setParams({ maxTuition: e.target.value.replace(/\D/g, "") })}
+          placeholder="Max tuition ($)"
+          inputMode="numeric"
+          aria-label="Maximum tuition in dollars"
+          data-testid="filter-max-tuition"
+        />
+        <Select value={sort} onValueChange={(v) => setParams({ sort: v === "size" ? null : v })}>
+          <SelectTrigger className="w-full" aria-label="Sort by" data-testid="filter-sort"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {SORTS.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
       </div>
-      <label className="mt-3 inline-flex items-center gap-2 text-xs text-[var(--muted)]">
-        <input type="checkbox" checked={inState} onChange={(e) => setInState(e.target.checked)} className="accent-[var(--accent)]" /> Use in-state tuition
-      </label>
-      <div className="mt-3 text-xs text-[var(--faint)]" data-testid="explorer-count">{r.total.toLocaleString("en-US")} universities</div>
-      <div className="mt-2 overflow-x-auto rounded-2xl border border-[var(--line)] bg-[var(--surface)] scroll-thin">
-        <table className="w-full text-sm">
-          <thead className="bg-[var(--surface-2)] text-left font-mono text-[0.65rem] uppercase tracking-[0.12em] text-[var(--faint)]">
-            <tr>
-              <th className="px-4 py-2.5 font-medium">University</th>
-              <th className="px-3 py-2.5 font-medium">{inState ? "In-state" : "Out-of-state"}</th>
-              <th className="px-3 py-2.5 font-medium">Net price</th>
-              <th className="px-3 py-2.5 font-medium">Admit</th>
-              <th className="px-3 py-2.5 font-medium">Grad</th>
-              <th className="px-3 py-2.5 font-medium">Earnings</th>
-            </tr>
-          </thead>
-          <tbody>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <Switch id="in-state" checked={inState} onCheckedChange={(v) => setParams({ inState: v ? "1" : null })} data-testid="filter-in-state" />
+          <Label htmlFor="in-state" className="font-normal text-muted-foreground">Use in-state tuition</Label>
+        </div>
+        <span className="text-xs text-muted-foreground" data-testid="explorer-count">{r.total.toLocaleString("en-US")} universities</span>
+      </div>
+      <div className="mt-3 overflow-hidden rounded-lg border">
+        <Table>
+          <TableHeader className="bg-muted/50">
+            <TableRow>
+              <TableHead className="pl-4">University</TableHead>
+              <TableHead className="text-right">{inState ? "In-state" : "Out-of-state"}</TableHead>
+              <TableHead className="text-right">Net price</TableHead>
+              <TableHead className="text-right">Admit</TableHead>
+              <TableHead className="text-right">Grad</TableHead>
+              <TableHead className="pr-4 text-right">Earnings</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {r.results.map((u) => {
               const t = inState ? u.tuition_in_state : u.tuition_out_state;
+              const open = () => onOpen(universityCitation(u));
               return (
-                <tr key={u.id} className="cursor-pointer border-t border-[var(--line-soft)] hover:bg-[var(--surface-2)]" onClick={() => onOpen(universityCitation(u))} data-testid="explorer-row">
-                  <td className="px-4 py-2.5">
-                    <div className="font-medium text-[var(--fg-strong)]">{displayName(u.name)}</div>
-                    <div className="text-xs text-[var(--faint)]">{u.city}, {u.state} · {u.control === "public" ? "Public" : "Private"}</div>
-                  </td>
-                  <td className="px-3 py-2.5 tabular-nums">{t === null ? "–" : fmtUsd(t)}</td>
-                  <td className="px-3 py-2.5 tabular-nums">{u.net_price === null ? "–" : fmtUsd(u.net_price)}</td>
-                  <td className="px-3 py-2.5 tabular-nums">{u.admission_rate === null ? "–" : fmtPct(u.admission_rate)}</td>
-                  <td className="px-3 py-2.5 tabular-nums">{u.grad_rate === null ? "–" : fmtPct(u.grad_rate)}</td>
-                  <td className="px-3 py-2.5 tabular-nums">{u.median_earnings_10y === null ? "–" : fmtUsd(u.median_earnings_10y)}</td>
-                </tr>
+                <TableRow
+                  key={u.id}
+                  className="cursor-pointer"
+                  onClick={open}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } }}
+                  tabIndex={0}
+                  aria-label={`Open ${displayName(u.name)}`}
+                  data-testid="explorer-row"
+                >
+                  <TableCell className="pl-4">
+                    <div className="font-medium">{displayName(u.name)}</div>
+                    <div className="text-xs text-muted-foreground">{u.city}, {u.state} · {u.control === "public" ? "Public" : "Private"}</div>
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">{t === null ? "–" : fmtUsd(t)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{u.net_price === null ? "–" : fmtUsd(u.net_price)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{u.admission_rate === null ? "–" : fmtPct(u.admission_rate)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{u.grad_rate === null ? "–" : fmtPct(u.grad_rate)}</TableCell>
+                  <TableCell className="pr-4 text-right tabular-nums">{u.median_earnings_10y === null ? "–" : fmtUsd(u.median_earnings_10y)}</TableCell>
+                </TableRow>
               );
             })}
-          </tbody>
-        </table>
+            {r.results.length === 0 && (
+              <TableRow><TableCell colSpan={6} className="py-8 text-center text-muted-foreground">No universities match these filters.</TableCell></TableRow>
+            )}
+          </TableBody>
+        </Table>
       </div>
       {r.total > r.results.length && (
-        <button onClick={() => setLimit((l) => l + 100)} className="mt-4 w-full rounded-full border border-[var(--line)] py-2.5 text-sm hover:bg-[var(--surface-2)]">
+        <Button variant="outline" className="mt-4 w-full" onClick={() => setLimit((l) => l + 100)}>
           Show more ({(r.total - r.results.length).toLocaleString("en-US")} left)
-        </button>
+        </Button>
       )}
-      <p className="mt-4 text-xs text-[var(--faint)]">Source: U.S. Department of Education College Scorecard, release {data.unis.meta.data_release}. A dash means the school didn't report it.</p>
+      <p className="mt-4 text-xs text-muted-foreground">
+        Source: U.S. Department of Education College Scorecard, release {longDate(data.unis.meta.data_release)}. A dash means the school didn't report it.
+      </p>
     </div>
   );
 }
 
-function OpportunityList({ data, type, onOpen, international }: { data: LocalData; type: OpportunityType; onOpen: (c: Citation) => void; international: boolean }) {
-  const [showExpired, setShowExpired] = useState(false);
-  const [intl, setIntl] = useState(international);
-  const today = isoToday();
-  const list = data.opps.search({ type, include_expired: showExpired, international: intl, limit: 100 }, today).results;
-  const tone: Record<string, string> = { open: "text-[var(--ok)]", closing_soon: "text-[var(--warn)]", expired: "text-[var(--faint)] line-through", unannounced: "text-[var(--faint)]" };
+function OpportunityList({ data, type, params, today, onOpen }: { data: LocalData; type: OpportunityType; params: URLSearchParams; today: string; onOpen: (c: Citation) => void }) {
+  const intl = params.get("intl") === "1";
+  const showClosed = params.get("closed") === "1";
+  const list = data.opps.search({ type, include_expired: showClosed, international: intl, limit: 100 }, today).results;
   return (
-    <div className="mt-5">
-      <div className="flex flex-wrap gap-4 text-xs text-[var(--muted)]">
-        <label className="inline-flex items-center gap-2"><input type="checkbox" checked={intl} onChange={(e) => setIntl(e.target.checked)} className="accent-[var(--accent)]" /> Open to international students</label>
-        <label className="inline-flex items-center gap-2"><input type="checkbox" checked={showExpired} onChange={(e) => setShowExpired(e.target.checked)} className="accent-[var(--accent)]" /> Show closed</label>
+    <div className="mt-4">
+      <div className="flex flex-wrap gap-x-6 gap-y-3">
+        <div className="flex items-center gap-2">
+          <Switch id="intl" checked={intl} onCheckedChange={(v) => setParams({ intl: v ? "1" : null })} />
+          <Label htmlFor="intl" className="font-normal text-muted-foreground">Open to international students</Label>
+        </div>
+        <div className="flex items-center gap-2">
+          <Switch id="closed" checked={showClosed} onCheckedChange={(v) => setParams({ closed: v ? "1" : null })} />
+          <Label htmlFor="closed" className="font-normal text-muted-foreground">Show closed</Label>
+        </div>
       </div>
       <div className="mt-4 grid gap-3 md:grid-cols-2">
-        {list.length === 0 && <p className="text-sm text-[var(--faint)]">Nothing verified matches these filters yet.</p>}
+        {list.length === 0 && <p className="text-sm text-muted-foreground">Nothing verified matches these filters yet.</p>}
         {list.map((o) => (
-          <button key={o.id} onClick={() => onOpen(opportunityCitation(o))} className="flex flex-col items-stretch justify-start rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 text-left transition hover:-translate-y-0.5 hover:border-[var(--accent)]">
-            <div className={`font-mono text-[0.65rem] uppercase tracking-[0.14em] ${tone[o.status]}`}>{statusLabel(o)}</div>
-            <div className="mt-1.5 font-medium text-[var(--fg-strong)]">{o.title}</div>
-            <div className="mt-0.5 text-xs text-[var(--muted)]">{o.organization}</div>
-            {o.amount && <div className="mt-2 text-sm">{o.amount}</div>}
-            {requiresUsStatus(o) && <div className="mt-2 text-xs text-[var(--faint)]">{o.citizenship}</div>}
-          </button>
+          <Card
+            key={o.id}
+            role="button"
+            tabIndex={0}
+            onClick={() => onOpen(opportunityCitation(o))}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(opportunityCitation(o)); } }}
+            className="cursor-pointer gap-3 py-4 transition-colors outline-none hover:bg-accent/50 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            data-testid="opportunity-card"
+          >
+            <CardHeader className="gap-2 px-4">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <StatusBadge o={o} />
+                <ScopeBadge scope={o.scope} />
+              </div>
+              <CardTitle className="leading-snug">{o.title}</CardTitle>
+              <CardDescription>{o.organization}</CardDescription>
+            </CardHeader>
+            {(o.amount || requiresUsStatus(o)) && (
+              <CardContent className="space-y-1 px-4 text-sm">
+                {o.amount && <div>{o.amount}</div>}
+                {requiresUsStatus(o) && <Badge variant="outline" className="text-warning">{o.citizenship}</Badge>}
+              </CardContent>
+            )}
+          </Card>
         ))}
       </div>
-      <p className="mt-4 text-xs text-[var(--faint)]">Each record was checked against its official page; click one to see the source and the date it was verified.</p>
+      <p className="mt-4 text-xs text-muted-foreground">Each record was checked against its official page. Open one to see the source and the date it was verified.</p>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { longDate } from "../dates.ts";
 import { CIP_FAMILIES } from "../cip.ts";
 import type { Citation } from "../citations.ts";
 import { requiresUsStatus, withStatus } from "../opportunities.ts";
@@ -25,10 +26,7 @@ export interface AgentRun {
 }
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-export function longDate(iso: string): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  return `${MONTHS[m - 1]} ${d}, ${y}`;
-}
+export { longDate };
 
 const cite = (u: University) => `[[${u.id}]]`;
 const ocite = (o: OpportunityWithStatus) => `[[O:${o.id}]]`;

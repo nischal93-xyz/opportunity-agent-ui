@@ -47,6 +47,8 @@ export interface UniversityDataset {
 export type OpportunityType = "scholarship" | "internship" | "research" | "aid";
 export type SourceType = "official_page" | "official_pdf" | "government";
 
+export type OpportunityScope = "national" | "state" | "institutional";
+
 export interface Opportunity {
   id: string;
   title: string;
@@ -54,6 +56,10 @@ export interface Opportunity {
   type: OpportunityType;
   /** University id (`U<UNITID>`) when the opportunity belongs to one school. */
   university_ref: string | null;
+  /** national: open to students at many schools; state: one state's residents; institutional: one school's own award. */
+  scope: OpportunityScope;
+  /** Two-letter state code when scope is "state". */
+  state?: string;
   eligibility: string;
   /** ISO date, or null when the official page does not publish one. */
   deadline: string | null;

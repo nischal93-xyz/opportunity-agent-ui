@@ -37,6 +37,10 @@ export const opportunitySchema = z.object({
   organization: z.string().min(2),
   type: z.enum(["scholarship", "internship", "research", "aid"]),
   university_ref: z.string().regex(/^U\d+$/).nullable(),
+  /** national: open to students at many schools; state: one state's residents; institutional: one school's own award. */
+  scope: z.enum(["national", "state", "institutional"]),
+  /** Two-letter state for scope "state". */
+  state: z.string().length(2).optional(),
   eligibility: z.string().min(10),
   deadline: isoDate.nullable(),
   deadline_note: z.string().nullable(),
@@ -46,7 +50,12 @@ export const opportunitySchema = z.object({
   last_verified: isoDate,
   tags: z.array(z.string()),
   citizenship: z.string().nullable(),
-});
+})
+  .refine((o) => (o.scope === "institutional") === (o.university_ref !== null), {
+    message: "scope must be 'institutional' exactly when university_ref is set",
+    path: ["scope"],
+  })
+  .refine((o) => o.scope !== "state" || Boolean(o.state), { message: "state scope needs a state code", path: ["state"] });
 
 export const chatRequestSchema = z.object({
   messages: z

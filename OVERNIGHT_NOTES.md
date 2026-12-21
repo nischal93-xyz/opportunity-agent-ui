@@ -279,3 +279,27 @@ Setup:
   (`--success`, `--warning`).
 - A temporary CSS block maps the old variable names onto shadcn tokens so the app keeps
   working while components migrate; removed in slice 3.
+
+## Slice 2: shell, overlays and routing
+
+- Sidebar, header, command palette, record drawer, profile dialog, Explorer and error
+  card rebuilt from shadcn primitives (Button, Badge, Tooltip, Sheet, Dialog, Command,
+  Tabs, Select, Input, Switch, Label, Table, Card, Alert, DropdownMenu, ScrollArea,
+  Skeleton, Kbd). Mobile sidebar is a left Sheet; the record drawer is a right Sheet on
+  desktop and a bottom Sheet below 1024px.
+- Command palette = Radix Dialog + cmdk: centred on the viewport, standard overlay,
+  focus trap, arrow-key navigation with wrap-around, Esc closes and returns focus.
+- Explorer tabs use the Tabs primitive (no overflow container, so no micro-scrollbar).
+- URL routing (small history router, `src/ui/lib/router.ts`, no new dependency):
+  `/`, `/c/:id`, `/explore/:tab` with `state`, `control`, `maxTuition`, `inState`,
+  `sort`, `q` (universities) and `intl`, `closed` (opportunities); `?record=U206084`
+  opens a record on any route; `/?ask=...` starts a chat. Typing in filters replaces
+  the history entry; tabs and records push one. `vercel.json` rewrites non-API paths
+  to `index.html` so deep links survive a reload.
+- Scope data landed here (the Explorer cards needed it): every opportunity now has
+  `scope`. Honest deviation from the brief: the brief asked for National or
+  Institutional only, but the Ohio College Opportunity Grant is neither (it is a state
+  grant for Ohio residents at many schools), so it is tagged `state`. Counts: 19
+  national, 1 state, 6 school-specific (all UToledo). The schema refuses
+  `institutional` without a `university_ref` and vice versa.
+- Shortcut hints follow platform order: ⇧⌘O on macOS, Ctrl+Shift+O elsewhere.

@@ -7,6 +7,7 @@ export const base: Opportunity = {
   organization: "Example Foundation",
   type: "scholarship",
   university_ref: null,
+  scope: "national",
   eligibility: "Synthetic record used only in unit tests.",
   deadline: "2027-02-01",
   deadline_note: null,
@@ -28,3 +29,12 @@ export const fixtures: Opportunity[] = [
   { ...base, id: "test-citizen", title: "Test Citizens Award", citizenship: "U.S. citizens only" },
   { ...base, id: "test-old", title: "Test Old Record", last_verified: "2026-01-01" },
 ];
+
+/** A school-specific record; the university id is real (UToledo) but the award is fake. */
+export const institutional: Opportunity = {
+  ...base,
+  id: "test-school-award",
+  title: "Test School Award",
+  university_ref: "U206084",
+  scope: "institutional",
+};

@@ -6,6 +6,7 @@ interface Props {
   onUpload: () => void;
   stats: { universities: number; opportunities: number } | null;
   name?: string;
+  missingChat?: boolean;
 }
 
 

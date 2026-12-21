@@ -5,5 +5,8 @@
   "outputDirectory": "dist",
   "functions": {
     "api/**/*.ts": { "supportsCancellation": true }
-  }
+  },
+  "rewrites": [
+    { "source": "/((?!api/|assets/).*)", "destination": "/index.html" }
+  ]
 }

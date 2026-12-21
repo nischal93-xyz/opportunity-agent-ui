@@ -1,122 +1,118 @@
-import { Building2, GraduationCap, MessageSquare, Moon, Plus, Search } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Building2, GraduationCap, MessageSquare, Moon, SquarePen, Table2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Kbd } from "@/components/ui/kbd";
+import { shortcutLabel } from "@/hooks/use-platform";
 import { displayName } from "../../core/text.ts";
 import type { Opportunity, University } from "../../core/types.ts";
 import type { LocalData } from "../lib/engine.ts";
 import type { Conversation } from "../lib/store.ts";
 
 export type PaletteItem =
-  | { kind: "action"; id: "new" | "theme" | "explore"; label: string }
+  | { kind: "action"; id: "new" | "theme" | "explore" }
   | { kind: "chat"; conv: Conversation }
   | { kind: "university"; u: University }
   | { kind: "opportunity"; o: Opportunity };
 
 interface Props {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   data: LocalData | null;
   conversations: Conversation[];
   onPick: (item: PaletteItem) => void;
-  onClose: () => void;
 }
 
-export default function CommandPalette({ data, conversations, onPick, onClose }: Props) {
+const ACTIONS = [
+  { id: "new" as const, label: "New chat", icon: SquarePen, keys: ["shift", "mod", "O"] },
+  { id: "explore" as const, label: "Explore all universities", icon: Table2, keys: null },
+  { id: "theme" as const, label: "Toggle light / dark", icon: Moon, keys: null },
+];
+
+/**
+ * Cmd/Ctrl+K palette: a Radix Dialog (viewport-centered, standard overlay, focus trap)
+ * holding a cmdk Command list. Filtering is done by our own search index, so cmdk's
+ * built-in fuzzy filter is off.
+ */
+export default function CommandPalette({ open, onOpenChange, data, conversations, onPick }: Props) {
   const [q, setQ] = useState("");
-  const [sel, setSel] = useState(0);
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => input.current?.focus(), []);
+  const t = q.trim().toLowerCase();
 
-  const items = useMemo<PaletteItem[]>(() => {
-    const t = q.trim().toLowerCase();
-    const actions: PaletteItem[] = [
-      { kind: "action", id: "new", label: "New chat" },
-      { kind: "action", id: "explore", label: "Explore all universities" },
-      { kind: "action", id: "theme", label: "Toggle light / dark" },
-    ];
-    const acts = actions.filter((a) => a.kind === "action" && a.label.toLowerCase().includes(t));
-    const chats: PaletteItem[] = conversations.filter((c) => !t || c.title.toLowerCase().includes(t)).slice(0, t ? 5 : 3).map((conv) => ({ kind: "chat", conv }));
-    const unis: PaletteItem[] = data && t.length >= 2 ? data.unis.search({ q: t, limit: 8 }).results.map((u) => ({ kind: "university", u })) : [];
-    const opps: PaletteItem[] = data && t.length >= 2 ? data.opps.all.filter((o) => `${o.title} ${o.organization}`.toLowerCase().includes(t)).slice(0, 4).map((o) => ({ kind: "opportunity", o })) : [];
-    return [...unis, ...opps, ...chats, ...acts];
-  }, [q, data, conversations]);
+  const { unis, opps, chats, actions } = useMemo(() => ({
+    unis: data && t.length >= 2 ? data.unis.search({ q: t, limit: 8 }).results : [],
+    opps: data && t.length >= 2 ? data.opps.all.filter((o) => `${o.title} ${o.organization}`.toLowerCase().includes(t)).slice(0, 4) : [],
+    chats: conversations.filter((c) => !t || c.title.toLowerCase().includes(t)).slice(0, t ? 5 : 3),
+    actions: ACTIONS.filter((a) => a.label.toLowerCase().includes(t)),
+  }), [t, data, conversations]);
 
-
-  const key = (e: React.KeyboardEvent) => {
-    if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(items.length - 1, s + 1)); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
-    else if (e.key === "Enter" && items[sel]) { e.preventDefault(); onPick(items[sel]); }
-    else if (e.key === "Escape") onClose();
-  };
+  const pick = (it: PaletteItem) => { setQ(""); onPick(it); };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink-950/30 p-4 pt-[12vh]" onClick={onClose}>
-      <div role="dialog" aria-label="Command palette" data-testid="palette" className="fade-up w-full max-w-xl overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--bg)] shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center gap-3 border-b border-[var(--line)] px-4">
-          <Search size={16} className="text-[var(--faint)]" />
-          <input
-            ref={input}
+    <Dialog open={open} onOpenChange={(o) => { if (!o) setQ(""); onOpenChange(o); }}>
+      <DialogContent className="overflow-hidden p-0 sm:max-w-xl" showCloseButton={false} data-testid="palette">
+        <DialogHeader className="sr-only">
+          <DialogTitle>Search</DialogTitle>
+          <DialogDescription>Jump to a university, program, chat or action.</DialogDescription>
+        </DialogHeader>
+        <Command shouldFilter={false} loop className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground">
+          <CommandInput
             value={q}
-            onChange={(e) => { setQ(e.target.value); setSel(0); }}
-            onKeyDown={key}
-            placeholder={data ? `Jump to any of ${data.unis.size.toLocaleString("en-US")} universities, programs or chats…` : "Loading universities…"}
-            aria-label="Search"
+            onValueChange={setQ}
+            placeholder={data ? `Search ${data.unis.size.toLocaleString("en-US")} universities, programs or chats…` : "Loading universities…"}
             data-testid="palette-input"
-            className="h-14 flex-1 bg-transparent text-[0.97rem] outline-none placeholder:text-[var(--faint)]"
           />
-          <kbd className="font-mono text-[0.65rem] text-[var(--faint)]">ESC</kbd>
-        </div>
-        <ul className="max-h-[50vh] overflow-y-auto p-2 scroll-thin" role="listbox">
-          {items.length === 0 && <li className="px-3 py-6 text-center text-sm text-[var(--faint)]">No matches in the database.</li>}
-          {items.map((it, i) => {
-            const active = i === sel;
-            const base = `flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm ${active ? "bg-[var(--surface-2)]" : ""}`;
-            const pick = () => onPick(it);
-            if (it.kind === "university") {
-              return (
-                <li key={it.u.id} role="option" aria-selected={active}>
-                  <button className={base} onMouseEnter={() => setSel(i)} onClick={pick} data-testid="palette-university">
-                    <Building2 size={15} className="text-[var(--muted)]" />
-                    <span className="min-w-0 flex-1 truncate">{displayName(it.u.name)}</span>
-                    <span className="font-mono text-[0.65rem] text-[var(--faint)]">{it.u.city}, {it.u.state}</span>
-                  </button>
-                </li>
-              );
-            }
-            if (it.kind === "opportunity") {
-              return (
-                <li key={it.o.id} role="option" aria-selected={active}>
-                  <button className={base} onMouseEnter={() => setSel(i)} onClick={pick}>
-                    <GraduationCap size={15} className="text-[var(--muted)]" />
-                    <span className="min-w-0 flex-1 truncate">{it.o.title}</span>
-                    <span className="font-mono text-[0.65rem] uppercase text-[var(--faint)]">{it.o.type}</span>
-                  </button>
-                </li>
-              );
-            }
-            if (it.kind === "chat") {
-              return (
-                <li key={it.conv.id} role="option" aria-selected={active}>
-                  <button className={base} onMouseEnter={() => setSel(i)} onClick={pick}>
-                    <MessageSquare size={15} className="text-[var(--muted)]" />
-                    <span className="min-w-0 flex-1 truncate">{it.conv.title}</span>
-                  </button>
-                </li>
-              );
-            }
-            const Icon = it.id === "new" ? Plus : it.id === "theme" ? Moon : Building2;
-            return (
-              <li key={it.id} role="option" aria-selected={active}>
-                <button className={base} onMouseEnter={() => setSel(i)} onClick={pick}>
-                  <Icon size={15} className="text-[var(--muted)]" />
-                  <span className="flex-1">{it.label}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-        <div className="flex justify-between border-t border-[var(--line)] px-4 py-2 font-mono text-[0.62rem] uppercase tracking-[0.14em] text-[var(--faint)]">
-          <span>↑↓ to move · ↵ to open</span>
-          <span>⌘K</span>
-        </div>
-      </div>
-    </div>
+          <CommandList className="max-h-[min(60vh,420px)]">
+            <CommandEmpty>No matches in the database.</CommandEmpty>
+            {unis.length > 0 && (
+              <CommandGroup heading="Universities">
+                {unis.map((u) => (
+                  <CommandItem key={u.id} value={u.id} onSelect={() => pick({ kind: "university", u })} data-testid="palette-university">
+                    <Building2 />
+                    <span className="min-w-0 flex-1 truncate">{displayName(u.name)}</span>
+                    <span className="text-xs text-muted-foreground">{u.city}, {u.state}</span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
+            {opps.length > 0 && (
+              <CommandGroup heading="Opportunities">
+                {opps.map((o) => (
+                  <CommandItem key={o.id} value={`O:${o.id}`} onSelect={() => pick({ kind: "opportunity", o })}>
+                    <GraduationCap />
+                    <span className="min-w-0 flex-1 truncate">{o.title}</span>
+                    <span className="text-xs capitalize text-muted-foreground">{o.type}</span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
+            {chats.length > 0 && (
+              <CommandGroup heading="Recent chats">
+                {chats.map((conv) => (
+                  <CommandItem key={conv.id} value={`chat:${conv.id}`} onSelect={() => pick({ kind: "chat", conv })}>
+                    <MessageSquare />
+                    <span className="min-w-0 flex-1 truncate">{conv.title}</span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
+            {actions.length > 0 && (
+              <CommandGroup heading="Actions">
+                {actions.map((a) => (
+                  <CommandItem key={a.id} value={`action:${a.id}`} onSelect={() => pick({ kind: "action", id: a.id })}>
+                    <a.icon />
+                    <span className="flex-1">{a.label}</span>
+                    {a.keys && <CommandShortcut>{shortcutLabel(...a.keys)}</CommandShortcut>}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
+          </CommandList>
+          <div className="flex items-center justify-between gap-4 border-t px-3 py-2 text-xs text-muted-foreground">
+            <span className="flex items-center gap-1.5"><Kbd>↑</Kbd><Kbd>↓</Kbd> to move <Kbd>↵</Kbd> to open</span>
+            <span className="flex items-center gap-1.5"><Kbd>Esc</Kbd> to close</span>
+          </div>
+        </Command>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -5,6 +5,7 @@
     "organization": "University of Toledo Office of Undergraduate Research",
     "type": "research",
     "university_ref": "U206084",
+    "scope": "institutional",
     "eligibility": "UToledo undergraduates doing a semester of research with a faculty mentor. Aimed at students and faculty who cannot take part in summer funding.",
     "deadline": "2027-05-18",
     "deadline_note": "Official rule: second Friday of November (Spring cycle) and third Tuesday of May (Fall cycle). May 18, 2027 is the Fall 2027 date computed from that rule.",
@@ -12,7 +13,12 @@
     "url": "https://www.utoledo.edu/honors/undergradresearch/students/funding.html",
     "source_type": "official_page",
     "last_verified": "2026-12-21",
-    "tags": ["utoledo", "research", "faculty mentor", "any major"],
+    "tags": [
+      "utoledo",
+      "research",
+      "faculty mentor",
+      "any major"
+    ],
     "citizenship": null
   },
   {
@@ -21,6 +27,7 @@
     "organization": "University of Toledo Office of Undergraduate Research",
     "type": "research",
     "university_ref": "U206084",
+    "scope": "institutional",
     "eligibility": "All UToledo undergraduates, any research or creative area, working under a faculty member. Competitive.",
     "deadline": null,
     "deadline_note": "Late February or early March. The exact date is posted on the program website and UToledo News.",
@@ -28,7 +35,12 @@
     "url": "https://www.utoledo.edu/honors/undergradresearch/students/funding.html",
     "source_type": "official_page",
     "last_verified": "2026-12-21",
-    "tags": ["utoledo", "research", "summer", "any major"],
+    "tags": [
+      "utoledo",
+      "research",
+      "summer",
+      "any major"
+    ],
     "citizenship": null
   },
   {
@@ -37,6 +49,7 @@
     "organization": "University of Toledo Office of Undergraduate Research",
     "type": "research",
     "university_ref": "U206084",
+    "scope": "institutional",
     "eligibility": "First-year UToledo undergraduates, for research with faculty in the summer after the first year.",
     "deadline": null,
     "deadline_note": "Late February or early March, same window as USRCAP. Exact date posted on the program website.",
@@ -44,7 +57,13 @@
     "url": "https://www.utoledo.edu/honors/undergradresearch/students/funding.html",
     "source_type": "official_page",
     "last_verified": "2026-12-21",
-    "tags": ["utoledo", "research", "summer", "first year", "freshman"],
+    "tags": [
+      "utoledo",
+      "research",
+      "summer",
+      "first year",
+      "freshman"
+    ],
     "citizenship": null
   },
   {
@@ -53,6 +72,7 @@
     "organization": "University of Toledo Office of Student Financial Aid",
     "type": "scholarship",
     "university_ref": "U206084",
+    "scope": "institutional",
     "eligibility": "New international freshmen and transfer students with a cumulative GPA of 3.0 or higher at admission. Considered automatically with the admission application.",
     "deadline": null,
     "deadline_note": "No separate application: qualifying students receive it with their admission.",
@@ -60,7 +80,13 @@
     "url": "https://www.utoledo.edu/financialaid/scholarships/international/index.html",
     "source_type": "official_page",
     "last_verified": "2026-12-21",
-    "tags": ["utoledo", "international", "merit", "freshman", "transfer"],
+    "tags": [
+      "utoledo",
+      "international",
+      "merit",
+      "freshman",
+      "transfer"
+    ],
     "citizenship": "For international (non-U.S.) students"
   },
   {
@@ -69,6 +95,7 @@
     "organization": "University of Toledo Office of Student Financial Aid",
     "type": "scholarship",
     "university_ref": "U206084",
+    "scope": "institutional",
     "eligibility": "Hundreds of donor-funded awards, many tied to a college or major. One general application per college covers several scholarships.",
     "deadline": null,
     "deadline_note": "Deadlines vary by scholarship. The office says applications typically open in October with February to March deadlines.",
@@ -76,7 +103,13 @@
     "url": "https://www.utoledo.edu/financialaid/scholarships/international/index.html",
     "source_type": "official_page",
     "last_verified": "2026-12-21",
-    "tags": ["utoledo", "donor", "major specific", "international", "domestic"],
+    "tags": [
+      "utoledo",
+      "donor",
+      "major specific",
+      "international",
+      "domestic"
+    ],
     "citizenship": "Awards that require a FAFSA are limited to U.S. citizens and eligible noncitizens"
   },
   {
@@ -85,6 +118,7 @@
     "organization": "City of Toledo, through the UToledo Rocket Career Center",
     "type": "internship",
     "university_ref": "U206084",
+    "scope": "institutional",
     "eligibility": "Internships within City of Toledo departments, managed by UToledo's Rocket Career Center.",
     "deadline": null,
     "deadline_note": "No deadline listed on the source page.",
@@ -92,7 +126,12 @@
     "url": "https://www.utoledo.edu/honors/undergradresearch/students/funding.html",
     "source_type": "official_page",
     "last_verified": "2026-12-21",
-    "tags": ["utoledo", "internship", "local government", "toledo"],
+    "tags": [
+      "utoledo",
+      "internship",
+      "local government",
+      "toledo"
+    ],
     "citizenship": null
   },
   {
@@ -101,6 +140,7 @@
     "organization": "U.S. Department of Energy, Office of Science",
     "type": "internship",
     "university_ref": null,
+    "scope": "national",
     "eligibility": "Full-time students at four-year schools and community colleges, and recent graduates within two years of a bachelor's or associate degree. Research internships at DOE national laboratories.",
     "deadline": "2027-01-06",
     "deadline_note": "Applications close January 6, 2027 at 5:00 p.m. ET. DOE says dates are tentative.",
@@ -108,7 +148,16 @@
     "url": "https://science.osti.gov/wdts/suli",
     "source_type": "government",
     "last_verified": "2026-12-21",
-    "tags": ["national lab", "research", "stem", "summer", "paid", "cs", "engineering", "physics"],
+    "tags": [
+      "national lab",
+      "research",
+      "stem",
+      "summer",
+      "paid",
+      "cs",
+      "engineering",
+      "physics"
+    ],
     "citizenship": null
   },
   {
@@ -117,6 +166,7 @@
     "organization": "U.S. Department of Energy, Office of Science",
     "type": "internship",
     "university_ref": null,
+    "scope": "national",
     "eligibility": "Community college students, including part-time students. Technical internships at DOE national laboratories.",
     "deadline": "2027-01-06",
     "deadline_note": "Applications close January 6, 2027 at 5:00 p.m. ET.",
@@ -124,7 +174,13 @@
     "url": "https://science.osti.gov/wdts/cci",
     "source_type": "government",
     "last_verified": "2026-12-21",
-    "tags": ["national lab", "community college", "stem", "summer", "paid"],
+    "tags": [
+      "national lab",
+      "community college",
+      "stem",
+      "summer",
+      "paid"
+    ],
     "citizenship": null
   },
   {
@@ -133,6 +189,7 @@
     "organization": "NASA Office of STEM Engagement",
     "type": "internship",
     "university_ref": null,
+    "scope": "national",
     "eligibility": "U.S. citizens, 18 or older, GPA 3.0 or higher, enrolled in an accredited certificate or degree program. STEM and non-STEM majors.",
     "deadline": "2027-03-01",
     "deadline_note": "March 1, 2027 at 11:59 p.m. ET. Apply through NASA STEM Gateway.",
@@ -140,7 +197,15 @@
     "url": "https://www.nasa.gov/learning-resources/internship-programs/",
     "source_type": "government",
     "last_verified": "2026-12-21",
-    "tags": ["nasa", "space", "stem", "summer", "cs", "engineering", "paid"],
+    "tags": [
+      "nasa",
+      "space",
+      "stem",
+      "summer",
+      "cs",
+      "engineering",
+      "paid"
+    ],
     "citizenship": "U.S. citizens only"
   },
   {
@@ -149,6 +214,7 @@
     "organization": "NASA Office of STEM Engagement",
     "type": "internship",
     "university_ref": null,
+    "scope": "national",
     "eligibility": "U.S. citizens, 18 or older, GPA 3.0 or higher, enrolled in an accredited certificate or degree program.",
     "deadline": "2027-05-24",
     "deadline_note": "May 24, 2027 at 11:59 p.m. ET.",
@@ -156,7 +222,15 @@
     "url": "https://www.nasa.gov/learning-resources/internship-programs/",
     "source_type": "government",
     "last_verified": "2026-12-21",
-    "tags": ["nasa", "space", "stem", "fall", "cs", "engineering", "paid"],
+    "tags": [
+      "nasa",
+      "space",
+      "stem",
+      "fall",
+      "cs",
+      "engineering",
+      "paid"
+    ],
     "citizenship": "U.S. citizens only"
   },
   {
@@ -165,6 +239,7 @@
     "organization": "National Institute of Standards and Technology",
     "type": "research",
     "university_ref": null,
+    "scope": "national",
     "eligibility": "Full-time undergraduates at accredited two- or four-year U.S. colleges, 18 or older. First-years and graduating seniors are eligible. Apply on USAJobs (Gaithersburg, MD or Boulder, CO).",
     "deadline": "2027-01-26",
     "deadline_note": "Applications due January 26, 2027 at 11:59 p.m. ET; recommendation letters due January 29, 2027.",
@@ -172,7 +247,16 @@
     "url": "https://www.nist.gov/surf",
     "source_type": "government",
     "last_verified": "2026-12-21",
-    "tags": ["research", "stem", "summer", "paid", "physics", "cs", "engineering", "chemistry"],
+    "tags": [
+      "research",
+      "stem",
+      "summer",
+      "paid",
+      "physics",
+      "cs",
+      "engineering",
+      "chemistry"
+    ],
     "citizenship": "U.S. citizens or permanent residents"
   },
   {
@@ -181,6 +265,7 @@
     "organization": "U.S. National Science Foundation",
     "type": "research",
     "university_ref": null,
+    "scope": "national",
     "eligibility": "Undergraduates in associate or bachelor's programs. Students apply directly to each REU site; NSF does not select students.",
     "deadline": null,
     "deadline_note": "Each site sets its own deadline. NSF says most summer sites have deadlines from January to March.",
@@ -188,7 +273,15 @@
     "url": "https://www.nsf.gov/funding/initiatives/reu/search",
     "source_type": "government",
     "last_verified": "2026-12-21",
-    "tags": ["research", "summer", "stem", "cs", "engineering", "biology", "paid"],
+    "tags": [
+      "research",
+      "summer",
+      "stem",
+      "cs",
+      "engineering",
+      "biology",
+      "paid"
+    ],
     "citizenship": "U.S. citizens, permanent residents or U.S. nationals"
   },
   {
@@ -197,6 +290,7 @@
     "organization": "Amgen Foundation",
     "type": "research",
     "university_ref": null,
+    "scope": "national",
     "eligibility": "Sophomores, juniors and non-graduating seniors at accredited U.S. four-year schools, cumulative GPA 3.2 or higher, interested in a Ph.D. or M.D.-Ph.D. Summer research in science and biotechnology at host universities.",
     "deadline": "2027-02-01",
     "deadline_note": "February 1, 2027 for every U.S. host institution.",
@@ -204,7 +298,14 @@
     "url": "https://amgenscholars.com/us-program/",
     "source_type": "official_page",
     "last_verified": "2026-12-21",
-    "tags": ["research", "summer", "biology", "chemistry", "biotech", "pre phd"],
+    "tags": [
+      "research",
+      "summer",
+      "biology",
+      "chemistry",
+      "biotech",
+      "pre phd"
+    ],
     "citizenship": "U.S. citizens or permanent residents"
   },
   {
@@ -213,6 +314,7 @@
     "organization": "Barry Goldwater Scholarship and Excellence in Education Foundation",
     "type": "scholarship",
     "university_ref": null,
+    "scope": "national",
     "eligibility": "Sophomores and juniors planning research careers in natural science, mathematics or engineering, GPA 3.0 or higher. Students are nominated by their institution, not applying directly.",
     "deadline": "2027-01-29",
     "deadline_note": "Official rule: nominations due the last Friday in January at 5:00 p.m. Central (January 29, 2027). Your campus sets an earlier internal deadline.",
@@ -220,7 +322,16 @@
     "url": "https://goldwaterscholarship.gov/students/",
     "source_type": "government",
     "last_verified": "2026-12-21",
-    "tags": ["research", "stem", "sophomore", "junior", "nomination", "math", "engineering", "cs"],
+    "tags": [
+      "research",
+      "stem",
+      "sophomore",
+      "junior",
+      "nomination",
+      "math",
+      "engineering",
+      "cs"
+    ],
     "citizenship": "U.S. citizens, nationals or permanent residents"
   },
   {
@@ -229,6 +340,7 @@
     "organization": "Benjamin A. Gilman International Scholarship Program",
     "type": "scholarship",
     "university_ref": null,
+    "scope": "national",
     "eligibility": "U.S. undergraduates going abroad on programs that start February 1 to October 31, 2027. See the official eligibility page for full requirements.",
     "deadline": "2027-01-05",
     "deadline_note": "Student deadline January 5, 2027 at 11:59 p.m. PT; advisor certification due January 12, 2027.",
@@ -236,7 +348,11 @@
     "url": "https://www.gilmanscholarship.org/applicants/deadlines-and-timeline/",
     "source_type": "official_page",
     "last_verified": "2026-12-21",
-    "tags": ["study abroad", "any major", "first gen"],
+    "tags": [
+      "study abroad",
+      "any major",
+      "first gen"
+    ],
     "citizenship": null
   },
   {
@@ -245,6 +361,7 @@
     "organization": "Benjamin A. Gilman International Scholarship Program",
     "type": "scholarship",
     "university_ref": null,
+    "scope": "national",
     "eligibility": "U.S. undergraduates going abroad on programs that start May 1, 2027 to April 30, 2028. Application opens mid-January 2027.",
     "deadline": "2027-02-25",
     "deadline_note": "Student deadline February 25, 2027 at 11:59 p.m. PT; advisor certification due March 4, 2027.",
@@ -252,7 +369,11 @@
     "url": "https://www.gilmanscholarship.org/applicants/deadlines-and-timeline/",
     "source_type": "official_page",
     "last_verified": "2026-12-21",
-    "tags": ["study abroad", "any major", "first gen"],
+    "tags": [
+      "study abroad",
+      "any major",
+      "first gen"
+    ],
     "citizenship": null
   },
   {
@@ -261,6 +382,7 @@
     "organization": "Boren Awards (Institute of International Education)",
     "type": "scholarship",
     "university_ref": null,
+    "scope": "national",
     "eligibility": "U.S. undergraduates studying less commonly taught languages abroad in world regions critical to U.S. interests. Your campus may set an earlier deadline.",
     "deadline": "2027-01-27",
     "deadline_note": "National deadline January 27, 2027 (no time of day listed on the official site).",
@@ -268,7 +390,11 @@
     "url": "https://www.borenawards.org/",
     "source_type": "official_page",
     "last_verified": "2026-12-21",
-    "tags": ["study abroad", "language", "any major"],
+    "tags": [
+      "study abroad",
+      "language",
+      "any major"
+    ],
     "citizenship": "U.S. citizens only"
   },
   {
@@ -277,6 +403,7 @@
     "organization": "Harry S. Truman Scholarship Foundation",
     "type": "scholarship",
     "university_ref": null,
+    "scope": "national",
     "eligibility": "Graduate school scholarship for students planning careers in public service, applied for during college through an institutional faculty representative. See the official eligibility section.",
     "deadline": "2027-02-02",
     "deadline_note": "Application deadline February 2, 2027 at 11:59 p.m. in your time zone. Finalists notified February 15, 2027.",
@@ -284,7 +411,13 @@
     "url": "https://www.truman.gov/candidates/important-dates",
     "source_type": "government",
     "last_verified": "2026-12-21",
-    "tags": ["public service", "junior", "graduate school", "nomination", "policy"],
+    "tags": [
+      "public service",
+      "junior",
+      "graduate school",
+      "nomination",
+      "policy"
+    ],
     "citizenship": null
   },
   {
@@ -293,6 +426,7 @@
     "organization": "Udall Foundation",
     "type": "scholarship",
     "university_ref": null,
+    "scope": "national",
     "eligibility": "Undergraduates committed to the environment, or to Native American and Alaska Native tribal policy or health care. Students are registered by their faculty representative. See the 2027 eligibility criteria.",
     "deadline": "2027-03-04",
     "deadline_note": "Online application due March 4, 2027 at 11:59 p.m. MST; faculty representatives must register students by March 3, 2027.",
@@ -300,7 +434,12 @@
     "url": "https://udall.gov/OurPrograms/Scholarship/ImportantDates",
     "source_type": "government",
     "last_verified": "2026-12-21",
-    "tags": ["environment", "tribal policy", "native american", "nomination"],
+    "tags": [
+      "environment",
+      "tribal policy",
+      "native american",
+      "nomination"
+    ],
     "citizenship": null
   },
   {
@@ -309,6 +448,7 @@
     "organization": "Society of Women Engineers",
     "type": "scholarship",
     "university_ref": null,
+    "scope": "national",
     "eligibility": "Students entering their sophomore, junior or senior year, and graduate students, in engineering, engineering technology or computer science.",
     "deadline": "2027-02-01",
     "deadline_note": "Accepting applications now; deadline February 1, 2027.",
@@ -316,7 +456,14 @@
     "url": "https://swe.org/?p=60961",
     "source_type": "official_page",
     "last_verified": "2026-12-21",
-    "tags": ["engineering", "cs", "women in stem", "sophomore", "junior", "senior"],
+    "tags": [
+      "engineering",
+      "cs",
+      "women in stem",
+      "sophomore",
+      "junior",
+      "senior"
+    ],
     "citizenship": null
   },
   {
@@ -325,6 +472,7 @@
     "organization": "Society of Women Engineers",
     "type": "scholarship",
     "university_ref": null,
+    "scope": "national",
     "eligibility": "Students entering their first year of undergraduate study (including high school seniors) in engineering, engineering technology or computer science.",
     "deadline": "2027-03-31",
     "deadline_note": "Opens February 8, 2027; deadline March 31, 2027.",
@@ -332,7 +480,13 @@
     "url": "https://swe.org/?p=60961",
     "source_type": "official_page",
     "last_verified": "2026-12-21",
-    "tags": ["engineering", "cs", "women in stem", "first year", "freshman"],
+    "tags": [
+      "engineering",
+      "cs",
+      "women in stem",
+      "first year",
+      "freshman"
+    ],
     "citizenship": null
   },
   {
@@ -341,6 +495,7 @@
     "organization": "Hispanic Scholarship Fund",
     "type": "scholarship",
     "university_ref": null,
+    "scope": "national",
     "eligibility": "Students who identify as Hispanic, GPA 2.5+ (college) or 3.0+ (high school), full-time at an accredited public or nonprofit four-year school, with a completed FAFSA.",
     "deadline": null,
     "deadline_note": "The 2026 cycle closed February 15, 2026. Dates for the next cycle were not posted when checked.",
@@ -348,7 +503,13 @@
     "url": "https://www.hsf.net/scholarship",
     "source_type": "official_page",
     "last_verified": "2026-12-21",
-    "tags": ["hispanic", "latino", "need based", "any major", "first gen"],
+    "tags": [
+      "hispanic",
+      "latino",
+      "need based",
+      "any major",
+      "first gen"
+    ],
     "citizenship": "U.S. citizens, permanent residents or DACA recipients"
   },
   {
@@ -357,6 +518,7 @@
     "organization": "Jack Kent Cooke Foundation",
     "type": "scholarship",
     "university_ref": null,
+    "scope": "national",
     "eligibility": "Community college students (sophomore status by January 1, 2027) or recent graduates, GPA 3.5+, adjusted gross income up to $95,000, transferring full-time to a bachelor's program in fall 2027.",
     "deadline": "2026-12-09",
     "deadline_note": "This cycle opened August 19, 2026 and closed December 9, 2026 at 11:59 p.m. ET.",
@@ -364,7 +526,12 @@
     "url": "https://www.jkcf.org/our-scholarships/undergraduate-transfer-scholarship/how-to-apply/",
     "source_type": "official_page",
     "last_verified": "2026-12-21",
-    "tags": ["transfer", "community college", "need based", "first gen"],
+    "tags": [
+      "transfer",
+      "community college",
+      "need based",
+      "first gen"
+    ],
     "citizenship": null
   },
   {
@@ -373,6 +540,7 @@
     "organization": "U.S. Department of War (formerly Defense) / SMART Program",
     "type": "scholarship",
     "university_ref": null,
+    "scope": "national",
     "eligibility": "U.S. citizens 18+, GPA 3.0+, in an approved STEM degree, able to intern at DoD labs in the summer and accept post-graduation DoD employment.",
     "deadline": null,
     "deadline_note": "Dates are posted only on smartscholarship.org; not confirmed when checked.",
@@ -380,7 +548,13 @@
     "url": "https://www.smartscholarship.org",
     "source_type": "government",
     "last_verified": "2026-12-21",
-    "tags": ["stem", "cs", "engineering", "service commitment", "defense"],
+    "tags": [
+      "stem",
+      "cs",
+      "engineering",
+      "service commitment",
+      "defense"
+    ],
     "citizenship": "U.S. citizens only"
   },
   {
@@ -389,6 +563,7 @@
     "organization": "U.S. Department of Education, Federal Student Aid",
     "type": "aid",
     "university_ref": null,
+    "scope": "national",
     "eligibility": "U.S. citizens and eligible noncitizens. Unlocks federal grants (including Pell), work-study and loans, and most state and school need-based aid.",
     "deadline": "2028-06-30",
     "deadline_note": "The 2027-28 form covers July 1, 2027 to June 30, 2028 and is open now; the federal deadline is June 30 at the end of the award year. State and school deadlines are much earlier, often in February or March.",
@@ -396,7 +571,13 @@
     "url": "https://studentaid.gov/articles/3-fafsa-deadlines/",
     "source_type": "government",
     "last_verified": "2026-12-21",
-    "tags": ["fafsa", "federal aid", "pell", "need based", "first gen"],
+    "tags": [
+      "fafsa",
+      "federal aid",
+      "pell",
+      "need based",
+      "first gen"
+    ],
     "citizenship": "U.S. citizens and eligible noncitizens"
   },
   {
@@ -405,6 +586,7 @@
     "organization": "Ohio Department of Higher Education",
     "type": "aid",
     "university_ref": null,
+    "scope": "state",
     "eligibility": "Ohio residents with a Student Aid Index of $3,750 or less and household income up to $96,000 (2026-27 rules). Requires a FAFSA.",
     "deadline": null,
     "deadline_note": "The 2026-27 guidance memo lists an October 1 state FAFSA deadline. 2027-28 details were not yet published when checked.",
@@ -412,7 +594,14 @@
     "url": "https://dam.assets.ohio.gov/image/upload/highered.ohio.gov/sgs/guidance-memos/FA27-001.pdf",
     "source_type": "official_pdf",
     "last_verified": "2026-12-21",
-    "tags": ["ohio", "state aid", "need based", "fafsa", "first gen"],
-    "citizenship": "Requires FAFSA eligibility and Ohio residency"
+    "tags": [
+      "ohio",
+      "state aid",
+      "need based",
+      "fafsa",
+      "first gen"
+    ],
+    "citizenship": "Requires FAFSA eligibility and Ohio residency",
+    "state": "OH"
   }
 ]

@@ -1,97 +1,155 @@
-import { Building2, FileText, FlaskConical, GraduationCap, Briefcase, PanelLeftClose, Plus, Trash2, UserRound } from "lucide-react";
+import { Briefcase, Building2, FileText, FlaskConical, GraduationCap, MoreHorizontal, PanelLeftClose, SquarePen, Trash2, UserRound } from "lucide-react";
+import type { ReactNode } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { cn } from "@/lib/utils";
+import type { ExploreTab } from "../lib/router.ts";
 import type { Conversation } from "../lib/store.ts";
-
-export type ExploreTab = "universities" | "scholarship" | "internship" | "research";
+import Shortcut from "./Shortcut.tsx";
 
 interface Props {
   open: boolean;
+  onOpenChange: (open: boolean) => void;
   conversations: Conversation[];
   activeId: string | null;
+  activeTab: ExploreTab | null;
   onNew: () => void;
   onSelect: (id: string) => void;
   onDelete: (id: string) => void;
   onExplore: (tab: ExploreTab) => void;
   onResume: () => void;
   onProfile: () => void;
-  onClose: () => void;
   resumeLoaded: boolean;
   dataRelease: string | null;
 }
 
-const FILTERS: { tab: ExploreTab; label: string; icon: typeof Building2 }[] = [
+const EXPLORE: { tab: ExploreTab; label: string; icon: typeof Building2 }[] = [
   { tab: "universities", label: "Universities", icon: Building2 },
-  { tab: "scholarship", label: "Scholarships", icon: GraduationCap },
-  { tab: "internship", label: "Internships", icon: Briefcase },
+  { tab: "scholarships", label: "Scholarships", icon: GraduationCap },
+  { tab: "internships", label: "Internships", icon: Briefcase },
   { tab: "research", label: "Research", icon: FlaskConical },
 ];
 
-export default function Sidebar(p: Props) {
+function SectionLabel({ children }: { children: ReactNode }) {
+  return <div className="px-2 pb-1 text-xs font-medium text-muted-foreground">{children}</div>;
+}
+
+function SidebarBody(p: Props & { mobile: boolean }) {
+  const item = "w-full justify-start gap-2 font-normal";
   return (
-    <>
-      {p.open && <div className="fixed inset-0 z-30 bg-ink-950/25 md:hidden" onClick={p.onClose} aria-hidden />}
-      <aside
-        aria-label="Sidebar"
-        className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-[var(--line)] bg-[var(--bg)] transition-transform duration-300 md:static md:z-auto ${
-          p.open ? "translate-x-0" : "-translate-x-full md:hidden"
-        }`}
-      >
-        <div className="flex items-center justify-between px-5 pb-4 pt-5">
-          <a href="./" className="font-mono text-sm font-semibold uppercase tracking-[0.22em] text-[var(--fg-strong)]">
-            Opportunity<span className="text-[var(--muted)]">.</span>
-          </a>
-          <button onClick={p.onClose} className="rounded-md p-1.5 text-[var(--muted)] hover:bg-[var(--surface-2)]" aria-label="Collapse sidebar">
-            <PanelLeftClose size={16} />
-          </button>
-        </div>
-        <div className="px-3">
-          <button
-            onClick={p.onNew}
-            data-testid="new-chat"
-            className="flex w-full items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2.5 text-sm font-medium transition hover:border-[var(--accent)]"
+    <div className="flex h-full flex-col">
+      <div className="flex h-14 shrink-0 items-center justify-between px-3">
+        <a href={import.meta.env.BASE_URL} className="px-2 text-sm font-semibold tracking-tight">OpportunityAgent</a>
+        {!p.mobile && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="ghost" size="icon" className="size-8" onClick={() => p.onOpenChange(false)} aria-label="Collapse sidebar">
+                <PanelLeftClose />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="right">Collapse sidebar</TooltipContent>
+          </Tooltip>
+        )}
+      </div>
+      <div className="px-3">
+        <Button variant="outline" className="w-full justify-start gap-2" onClick={p.onNew} data-testid="new-chat">
+          <SquarePen /> New chat
+          <Shortcut keys={["shift", "mod", "O"]} className="ml-auto" />
+        </Button>
+      </div>
+
+      <nav className="mt-5 px-3" aria-label="Explore">
+        <SectionLabel>Explore</SectionLabel>
+        {EXPLORE.map(({ tab, label, icon: Icon }) => (
+          <Button
+            key={tab}
+            variant="ghost"
+            className={cn(item, p.activeTab === tab && "bg-sidebar-accent text-sidebar-accent-foreground")}
+            onClick={() => p.onExplore(tab)}
+            data-testid={`explore-${tab}`}
+            aria-current={p.activeTab === tab ? "page" : undefined}
           >
-            <Plus size={16} /> New chat
-            <kbd className="ml-auto font-mono text-[0.65rem] text-[var(--faint)]">⇧⌘O</kbd>
-          </button>
-        </div>
+            <Icon className="text-muted-foreground" /> {label}
+          </Button>
+        ))}
+        <Button variant="ghost" className={item} onClick={p.onResume}>
+          <FileText className="text-muted-foreground" /> Resume match
+          {p.resumeLoaded && <Badge variant="secondary" className="ml-auto">Loaded</Badge>}
+        </Button>
+      </nav>
 
-        <div className="mt-6 px-5"><div className="label">Explore</div></div>
-        <nav className="mt-2 px-3">
-          {FILTERS.map(({ tab, label, icon: Icon }) => (
-            <button key={tab} onClick={() => p.onExplore(tab)} data-testid={`explore-${tab}`} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-[var(--fg)] hover:bg-[var(--surface-2)]">
-              <Icon size={15} className="text-[var(--muted)]" /> {label}
-            </button>
-          ))}
-          <button onClick={p.onResume} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-[var(--fg)] hover:bg-[var(--surface-2)]">
-            <FileText size={15} className="text-[var(--muted)]" /> Resume match
-            {p.resumeLoaded && <span className="ml-auto rounded-full bg-[var(--chip)] px-2 py-0.5 font-mono text-[0.6rem] uppercase tracking-wider">loaded</span>}
-          </button>
-        </nav>
+      <div className="mt-5 flex min-h-0 flex-1 flex-col px-3">
+        <SectionLabel>History</SectionLabel>
+        <ScrollArea className="min-h-0 flex-1" data-testid="history">
+          {p.conversations.length === 0 && <p className="px-2 py-1.5 text-xs text-muted-foreground">Your chats stay in this browser.</p>}
+          <ul className="space-y-0.5 pb-2">
+            {p.conversations.map((c) => (
+              <li key={c.id} className={cn("group/item flex items-center rounded-md", c.id === p.activeId ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/60")}>
+                <a
+                  href={`${import.meta.env.BASE_URL.replace(/\/$/, "")}/c/${c.id}`}
+                  onClick={(e) => { e.preventDefault(); p.onSelect(c.id); }}
+                  className="min-w-0 flex-1 truncate rounded-md px-2 py-1.5 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  aria-current={c.id === p.activeId ? "page" : undefined}
+                >
+                  {c.title}
+                </a>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" className="size-7 opacity-100 md:opacity-0 md:group-hover/item:opacity-100 md:focus-visible:opacity-100 data-[state=open]:opacity-100" aria-label={`Options for ${c.title}`}>
+                      <MoreHorizontal />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem variant="destructive" onSelect={() => p.onDelete(c.id)}>
+                      <Trash2 /> Delete chat
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </li>
+            ))}
+          </ul>
+        </ScrollArea>
+      </div>
 
-        <div className="mt-6 px-5"><div className="label">History</div></div>
-        <div className="mt-2 flex-1 overflow-y-auto px-3 pb-3 scroll-thin" data-testid="history">
-          {p.conversations.length === 0 && <p className="px-3 py-2 text-xs text-[var(--faint)]">Your chats stay in this browser.</p>}
-          {p.conversations.map((c) => (
-            <div key={c.id} className={`group flex items-center rounded-lg ${c.id === p.activeId ? "bg-[var(--surface-2)]" : "hover:bg-[var(--surface-2)]"}`}>
-              <button onClick={() => p.onSelect(c.id)} className="min-w-0 flex-1 truncate px-3 py-2 text-left text-sm text-[var(--fg)]">
-                {c.title}
-              </button>
-              <button onClick={() => p.onDelete(c.id)} className="mr-1 rounded p-1.5 text-[var(--faint)] opacity-0 transition hover:text-[var(--fg)] group-hover:opacity-100 focus:opacity-100" aria-label={`Delete ${c.title}`}>
-                <Trash2 size={13} />
-              </button>
-            </div>
-          ))}
-        </div>
+      <Separator />
+      <div className="px-3 py-3">
+        <Button variant="ghost" className={item} onClick={p.onProfile}>
+          <UserRound className="text-muted-foreground" /> About you
+        </Button>
+        <p className="px-2 pt-2 text-xs leading-relaxed text-muted-foreground">
+          Data: U.S. Dept. of Education College Scorecard{p.dataRelease ? ` (${p.dataRelease})` : ""} and hand-verified programs. Built by{" "}
+          <a className="font-medium text-foreground underline underline-offset-4" href="https://nischal-portfolio-beige.vercel.app" target="_blank" rel="noopener noreferrer">Nischal Dahal</a>.
+        </p>
+      </div>
+    </div>
+  );
+}
 
-        <div className="border-t border-[var(--line)] px-3 py-3">
-          <button onClick={p.onProfile} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-[var(--surface-2)]">
-            <UserRound size={15} className="text-[var(--muted)]" /> About you
-          </button>
-          <p className="px-3 pt-2 text-[0.68rem] leading-relaxed text-[var(--faint)]">
-            Data: U.S. Dept. of Education College Scorecard{p.dataRelease ? ` (${p.dataRelease})` : ""} + hand-verified programs. Built by{" "}
-            <a className="underline decoration-[var(--sky)] underline-offset-2" href="https://nischal-portfolio-beige.vercel.app" target="_blank" rel="noopener noreferrer">Nischal Dahal</a>.
-          </p>
-        </div>
-      </aside>
-    </>
+export default function Sidebar(p: Props) {
+  const desktop = useMediaQuery("(min-width: 768px)");
+  if (!desktop) {
+    return (
+      <Sheet open={p.open} onOpenChange={p.onOpenChange}>
+        <SheetContent side="left" className="w-72 bg-sidebar p-0 text-sidebar-foreground" showCloseButton={false}>
+          <SheetHeader className="sr-only">
+            <SheetTitle>Navigation</SheetTitle>
+            <SheetDescription>New chat, explore the data and your chat history.</SheetDescription>
+          </SheetHeader>
+          <SidebarBody {...p} mobile />
+        </SheetContent>
+      </Sheet>
+    );
+  }
+  if (!p.open) return null;
+  return (
+    <aside aria-label="Sidebar" className="flex w-64 shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground">
+      <SidebarBody {...p} mobile={false} />
+    </aside>
   );
 }

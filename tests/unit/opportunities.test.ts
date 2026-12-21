@@ -30,11 +30,23 @@ describe("opportunity ingestion (synthetic fixtures)", () => {
       { ...base, id: "Bad ID" },
       { ...base, id: "bad-url", url: "http://example.org" },
       { ...base, id: "bad-date", deadline: "Feb 1" },
-      { ...base, id: "bad-uni", university_ref: "U999999999" },
+      { ...base, id: "bad-uni", university_ref: "U999999999", scope: "institutional" },
+      { ...base, id: "school-without-ref", scope: "institutional" },
+      { ...base, id: "national-with-ref", university_ref: "U206084" },
+      { ...base, id: "state-without-code", scope: "state" },
     ];
     const r = ingestOpportunities(bad, uniIds, TODAY).report;
-    expect(r.invalid.map((i) => i.id)).toEqual(["Bad ID", "bad-url", "bad-date"]);
+    expect(r.invalid.map((i) => i.id)).toEqual(["Bad ID", "bad-url", "bad-date", "school-without-ref", "national-with-ref", "state-without-code"]);
     expect(r.unknown_university).toEqual(["bad-uni"]);
+  });
+
+  it("tags every real record with a scope that matches its school link", () => {
+    const counts = { national: 0, state: 0, institutional: 0 };
+    for (const o of (real as OpportunityDataset).opportunities) {
+      counts[o.scope]++;
+      expect(o.scope === "institutional", o.id).toBe(o.university_ref !== null);
+    }
+    expect(counts).toEqual({ national: 19, state: 1, institutional: 6 });
   });
 
   it("computes status from the deadline", () => {
