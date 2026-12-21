@@ -79,3 +79,31 @@ See `docs/architecture.md`. Short version:
 - Known data caveats: Scorecard tuition is the latest reported academic year, not
   2027-28 prices; `UGDS` counts degree-seeking undergrads only, so it is lower than the
   headline enrollment many schools publish.
+
+## Slice 3: Opportunities
+
+- 26 hand-curated records in `data/opportunities.source.json`: 6 UToledo (AYRP, USRCAP,
+  FYSRE, International Rocket Award, donor scholarships, Toledo Talent internships) and
+  20 national (DOE SULI and CCI, NASA OSTEM summer and fall, NIST SURF, NSF REU, Amgen
+  Scholars, Goldwater, Gilman x2, Boren, Truman, Udall, SWE x2, HSF, Cooke Transfer,
+  SMART, FAFSA 2027-28, Ohio OCOG).
+- Every record was checked against its official page on Dec 20 to 21, 2026. Rules:
+  - A deadline is only filled in when the official page prints a date, or prints a rule
+    that gives one date (Goldwater "last Friday in January", AYRP "third Tuesday of May").
+    In those two cases `deadline_note` says the date was computed from the rule.
+  - When the page gives no date (HSF next cycle, SMART, USRCAP, REU sites) the deadline
+    is `null` and the note says what the page does say.
+  - Amounts and citizenship rules are only filled in when the page states them.
+    Several (Gilman, Truman, Udall, SULI citizenship) are left `null` because the page
+    I could read did not state them, even where I believe I know the answer.
+- `ingest_opportunities.ts` validates with zod, rejects unknown university refs,
+  de-duplicates on normalised `(organization, title)` (newest `last_verified` wins, tags
+  merged), reports expired records and records older than 120 days (`--strict` fails).
+- Expired records are kept on purpose (the Cooke Transfer Scholarship closed Dec 9, 2026),
+  so the agent can say "that one has closed" instead of pretending it never existed.
+- Status is computed at query time from `today`, never baked in, which fixes the v1 bug
+  where "days from today" was frozen at server start.
+- Citizen-only detection is a rule on the `citizenship` note (starts with "U.S. citizens"
+  or "Requires FAFSA"); a test pins the exact set of 11 restricted programs.
+- Tests use synthetic fixtures (`tests/fixtures`, example.org URLs) for dedupe, expiry,
+  staleness and validation.
