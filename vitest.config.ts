@@ -6,4 +6,7 @@ export default defineConfig({
     exclude: ["tests/e2e/**", "node_modules/**"],
     environment: "node",
   },
+  resolve: {
+    alias: { "@": new URL("./src", import.meta.url).pathname },
+  },
 });

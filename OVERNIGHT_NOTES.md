@@ -248,3 +248,34 @@ See `docs/architecture.md`. Short version:
   them. Fix: the root `tsconfig.json` now sets `rewriteRelativeImportExtensions` (it is
   only read by Vercel's builder). Verified by running the built health, chat and resume
   functions from `.vercel/output` before pushing again.
+
+---
+
+# v2.1: shadcn/ui refactor and live-audit fixes (Dec 21, 2026)
+
+## Slice 1: audit and design-system setup
+
+Audit of v2 UI before the change:
+- ~1,700 lines of hand-rolled components using a custom token set (`--bg`, `--surface`,
+  `--line`, ...), a serif display face and paper grain. Every overlay (palette, drawer,
+  profile, mobile sidebar) was a hand-built `fixed` div: no focus trap, the palette was
+  centred inside `main` rather than the viewport, and the scrim differed per overlay.
+- Theme toggle flipped the class while `transition` utilities were active, so
+  backgrounds and text animated at different speeds (the ~150ms contrast flash).
+- Explorer tab bar used `overflow-x-auto` with a border, which showed a stray vertical
+  scrollbar in some browsers.
+- Dates: `isoToday()` uses UTC, so after 7 pm in U.S. Eastern time "today" was already
+  tomorrow and "days left" was one short.
+
+Setup:
+- shadcn/ui new-york style, zinc base color, CSS variables (`components.json`). 21
+  primitives copied from the registry into `src/components/ui/` (the shadcn CLI needs
+  ui.shadcn.com, which this sandbox can't reach; files are identical apart from the
+  `@/` import paths). Radix via the `radix-ui` package, cmdk, cva, clsx,
+  tailwind-merge, tw-animate-css.
+- Fonts self-hosted (Geist + Geist Mono via @fontsource), so no Google Fonts request.
+- `ThemeProvider` with `disableTransitionOnChange` and a pre-paint script.
+- `docs/design-system.md` documents the choice, tokens and the two added tokens
+  (`--success`, `--warning`).
+- A temporary CSS block maps the old variable names onto shadcn tokens so the app keeps
+  working while components migrate; removed in slice 3.

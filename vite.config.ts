@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { fileURLToPath } from "node:url";
 
 /** Serves the same handlers as the Vercel functions in `api/` during dev and preview. */
 function localApi(): Plugin {
@@ -23,6 +24,7 @@ function localApi(): Plugin {
 export default defineConfig({
   base: process.env.VITE_BASE ?? "/",
   plugins: [react(), tailwindcss(), localApi()],
+  resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   build: {
     target: "es2022",
     // Two chunks are big on purpose and both load lazily, never on first paint:

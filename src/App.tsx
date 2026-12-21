@@ -1,5 +1,6 @@
 import { Command, Menu, Moon, Sun } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTheme } from "@/components/theme-provider";
 import type { ChatProfile, ChatTurn } from "./core/agent/events.ts";
 import { universityCitation, opportunityCitation, type Citation } from "./core/citations.ts";
 import { withStatus, isoToday } from "./core/opportunities.ts";
@@ -34,7 +35,8 @@ export default function App() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [sidebar, setSidebar] = useState(() => typeof window !== "undefined" && window.innerWidth >= 768);
   const [profile, setProfile] = useState<ChatProfile>(() => loadProfile());
-  const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
+  const { resolved, toggle: toggleTheme } = useTheme();
+  const dark = resolved === "dark";
   const [banner, setBanner] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
   const composer = useRef<ComposerHandle>(null);
@@ -57,13 +59,6 @@ export default function App() {
     const el = scroller.current;
     if (el && stick.current) el.scrollTop = el.scrollHeight;
   }, [messages]);
-
-  const toggleTheme = useCallback(() => {
-    const next = !document.documentElement.classList.contains("dark");
-    document.documentElement.classList.toggle("dark", next);
-    localStorage.setItem("oa-theme", next ? "dark" : "light");
-    setDark(next);
-  }, []);
 
   const patch = (convId: string, msgId: string, f: (m: UiMessage) => UiMessage) =>
     setConversations((list) => list.map((c) => (c.id !== convId ? c : { ...c, updatedAt: Date.now(), messages: c.messages.map((m) => (m.id === msgId ? f(m) : m)) })));
