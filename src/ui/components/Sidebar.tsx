@@ -86,7 +86,7 @@ function SidebarBody(p: Props & { mobile: boolean }) {
 
       <div className="mt-5 flex min-h-0 flex-1 flex-col px-3">
         <SectionLabel>History</SectionLabel>
-        <ScrollArea className="min-h-0 flex-1" data-testid="history">
+        <ScrollArea className="min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:!block" data-testid="history">
           {p.conversations.length === 0 && <p className="px-2 py-1.5 text-xs text-muted-foreground">Your chats stay in this browser.</p>}
           <ul className="space-y-0.5 pb-2">
             {p.conversations.map((c) => (

@@ -118,9 +118,10 @@ describe("citizenship rule on the real data", () => {
   const restricted = ds.opportunities.filter(requiresUsStatus).map((o) => o.id).sort();
   it("matches the expected set", () => {
     expect(restricted).toEqual([
-      "amgen-scholars-us-2027", "boren-scholarship-2027", "fafsa-2027-28", "goldwater-2027",
-      "hsf-scholar-program", "nasa-ostem-fall-2027", "nasa-ostem-summer-2027", "nist-surf-2027",
-      "nsf-reu-sites", "ohio-ocog", "smart-scholarship",
+      "amgen-scholars-us-2027", "boren-scholarship-2027", "doe-cci", "doe-suli", "fafsa-2027-28",
+      "gilman-spring-2027", "gilman-winter-2027", "goldwater-2027", "hsf-scholar-program",
+      "nasa-ostem-fall-2027", "nasa-ostem-summer-2027", "nist-surf-2027", "nsf-reu-sites",
+      "ohio-ocog", "smart-scholarship", "truman-scholarship-2027", "udall-scholarship-2027",
     ]);
   });
 });

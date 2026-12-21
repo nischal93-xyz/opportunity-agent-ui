@@ -38,7 +38,7 @@ export function universityCitation(u: University): Citation {
       { label: "Graduation rate (6 yr)", value: or(u.grad_rate === null ? null : fmtPct(u.grad_rate)) },
       { label: "Median earnings 10 yrs after entry", value: or(u.median_earnings_10y === null ? null : fmtUsd(u.median_earnings_10y)) },
       { label: "International undergrads", value: or(u.intl_share === null ? null : fmtPct(u.intl_share)) },
-      { label: "First generation students", value: or(u.first_gen_share === null ? null : fmtPct(u.first_gen_share)) },
+      { label: "First-generation students", value: or(u.first_gen_share === null ? null : fmtPct(u.first_gen_share)) },
       { label: "Computer science share of degrees", value: u.cip_shares["11"] ? fmtPct(u.cip_shares["11"]) : "Under 0.5%" },
       { label: "Engineering share of degrees", value: u.cip_shares["14"] ? fmtPct(u.cip_shares["14"]) : "Under 0.5%" },
       { label: "Top programs", value: u.top_programs.map((p) => `${p.title} (${fmtPct(p.share)})`).join(", ") || "Not reported" },

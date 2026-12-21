@@ -27,6 +27,49 @@ interface Case {
 
 const cases: Case[] = [
   {
+    name: "school-scoped scholarships keep school-specific and national apart",
+    turns: ["UToledo CS scholarships"],
+    tools: ["search_opportunities"],
+    cites: ["O:goldwater-2027"],
+    notCites: ["O:utoledo-international-rocket-award", "O:ohio-ocog"],
+    includes: [/\*\*School-specific: run by University of Toledo\*\*/, /don't have any University of Toledo-specific CS-relevant scholarships/, /\*\*National: open to students at any eligible school, including University of Toledo\*\*/],
+  },
+  {
+    name: "school-scoped list shows the school's own awards first",
+    turns: ["What scholarships are there at UToledo for international students?"],
+    tools: ["search_opportunities"],
+    cites: ["O:utoledo-international-rocket-award"],
+    notCites: ["O:gilman-winter-2027", "O:truman-scholarship-2027"],
+    includes: [/School-specific: run by University of Toledo\*\*\n\n- \*\*/],
+  },
+  {
+    name: "state programs only for schools in that state",
+    turns: ["financial aid deadlines for Ohio State students"],
+    tools: ["search_opportunities"],
+    cites: ["O:ohio-ocog"],
+    includes: [/State programs: for OH residents/],
+  },
+  {
+    name: "state programs hidden for out-of-state schools",
+    turns: ["financial aid deadlines for University of Michigan students"],
+    tools: ["search_opportunities"],
+    notCites: ["O:ohio-ocog"],
+  },
+  {
+    name: "two schools use comparatives",
+    turns: ["Compare UToledo and Ohio State"],
+    tools: ["compare_universities"],
+    includes: [/Lower out-of-state tuition/, /Higher graduation rate/],
+    excludes: [/Lowest|Highest|Largest/],
+  },
+  {
+    name: "three schools use superlatives",
+    turns: ["Compare UToledo, Ohio State and Bowling Green State University"],
+    tools: ["compare_universities"],
+    includes: [/Lowest out-of-state tuition/],
+    excludes: [/Lower |Higher /],
+  },
+  {
     name: "compare two schools for CS",
     turns: ["Compare UToledo and OSU for CS tuition"],
     tools: ["compare_universities"],

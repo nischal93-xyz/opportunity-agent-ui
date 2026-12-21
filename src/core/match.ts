@@ -49,7 +49,7 @@ export function matchProfile(
     if (p.interests.includes("space") && /nasa|space/.test(tags)) { score += 2; reasons.push("matches your space interest"); }
     if (p.interests.includes("energy") && /national lab/.test(tags)) { score += 1; reasons.push("matches your energy interest"); }
     if (p.interests.includes("study abroad") && /study abroad/.test(tags)) { score += 2; reasons.push("matches study abroad interest"); }
-    if (p.first_gen && /first gen|need based|fafsa/.test(tags)) { score += 1; reasons.push("supports first generation students"); }
+    if (p.first_gen && /first gen|need based|fafsa/.test(tags)) { score += 1; reasons.push("supports first-generation students"); }
     if (p.class_standing === "first_year" && /first year|freshman/.test(tags)) { score += 2; reasons.push("open to first-year students"); }
     if ((p.class_standing === "sophomore" || p.class_standing === "junior") && /sophomore|junior/.test(tags)) { score += 2; reasons.push(`open to ${p.class_standing}s`); }
     if (o.university_ref && opts.university && o.university_ref === opts.university) { score += 2; reasons.push("offered at your school"); }

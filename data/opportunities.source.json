@@ -158,7 +158,7 @@
       "engineering",
       "physics"
     ],
-    "citizenship": null
+    "citizenship": "U.S. citizens or lawful permanent residents"
   },
   {
     "id": "doe-cci",
@@ -181,7 +181,7 @@
       "summer",
       "paid"
     ],
-    "citizenship": null
+    "citizenship": "U.S. citizens or lawful permanent residents"
   },
   {
     "id": "nasa-ostem-summer-2027",
@@ -353,7 +353,7 @@
       "any major",
       "first gen"
     ],
-    "citizenship": null
+    "citizenship": "U.S. citizens or nationals"
   },
   {
     "id": "gilman-spring-2027",
@@ -374,7 +374,7 @@
       "any major",
       "first gen"
     ],
-    "citizenship": null
+    "citizenship": "U.S. citizens or nationals"
   },
   {
     "id": "boren-scholarship-2027",
@@ -418,7 +418,7 @@
       "nomination",
       "policy"
     ],
-    "citizenship": null
+    "citizenship": "U.S. citizens or U.S. nationals (or expecting citizenship by the award date)"
   },
   {
     "id": "udall-scholarship-2027",
@@ -440,7 +440,7 @@
       "native american",
       "nomination"
     ],
-    "citizenship": null
+    "citizenship": "U.S. citizens, nationals or lawful permanent residents"
   },
   {
     "id": "swe-collegiate-2027",

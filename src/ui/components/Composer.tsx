@@ -1,5 +1,8 @@
 import { ArrowUp, Paperclip, Square } from "lucide-react";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 export interface ComposerHandle {
   focus: () => void;
@@ -21,7 +24,7 @@ const Composer = forwardRef<ComposerHandle, Props>(function Composer({ busy, onS
   useEffect(() => {
     const el = ta.current;
     if (!el) return;
-    el.style.height = "0px";
+    el.style.height = "auto";
     el.style.height = `${Math.min(200, el.scrollHeight)}px`;
   }, [text]);
   const send = () => {
@@ -32,18 +35,17 @@ const Composer = forwardRef<ComposerHandle, Props>(function Composer({ busy, onS
   };
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pb-4 sm:px-6">
-      <div className="flex items-end gap-2 rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-2 shadow-[0_1px_0_rgba(15,31,46,0.04)] transition focus-within:border-[var(--accent)]">
-        <button
-          type="button"
-          onClick={onUpload}
-          className="relative rounded-full p-2.5 text-[var(--muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--fg)]"
-          aria-label="Upload resume (PDF or TXT)"
-          title="Upload resume (PDF or TXT)"
-        >
-          <Paperclip size={18} />
-          {resumeLoaded && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[var(--ok)]" />}
-        </button>
-        <textarea
+      <div className="flex items-end gap-1.5 rounded-xl border bg-background p-1.5 shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 dark:bg-input/30">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button type="button" variant="ghost" size="icon" className="relative text-muted-foreground" onClick={onUpload} aria-label="Upload resume (PDF or TXT)">
+              <Paperclip />
+              {resumeLoaded && <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-success" aria-hidden />}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{resumeLoaded ? "Resume loaded. Upload another" : "Upload resume (PDF or TXT)"}</TooltipContent>
+        </Tooltip>
+        <Textarea
           ref={ta}
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -57,25 +59,19 @@ const Composer = forwardRef<ComposerHandle, Props>(function Composer({ busy, onS
           placeholder="Ask about a university, a scholarship, a deadline…"
           aria-label="Message"
           data-testid="composer"
-          className="max-h-[200px] min-h-[2.5rem] flex-1 resize-none bg-transparent py-2 text-[0.97rem] leading-relaxed text-[var(--fg-strong)] outline-none placeholder:text-[var(--faint)]"
+          className="max-h-[200px] min-h-9 flex-1 resize-none border-0 bg-transparent px-1 py-2 shadow-none focus-visible:ring-0 dark:bg-transparent"
         />
         {busy ? (
-          <button onClick={onStop} className="rounded-full bg-[var(--fg)] p-2.5 text-[var(--bg)] transition hover:opacity-85" aria-label="Stop generating">
-            <Square size={16} fill="currentColor" />
-          </button>
+          <Button size="icon" onClick={onStop} aria-label="Stop generating">
+            <Square className="fill-current" />
+          </Button>
         ) : (
-          <button
-            onClick={send}
-            disabled={!text.trim()}
-            data-testid="send"
-            className="rounded-full bg-[var(--accent)] p-2.5 text-[var(--accent-fg)] transition hover:opacity-90 disabled:opacity-30"
-            aria-label="Send message"
-          >
-            <ArrowUp size={18} />
-          </button>
+          <Button size="icon" onClick={send} disabled={!text.trim()} data-testid="send" aria-label="Send message">
+            <ArrowUp />
+          </Button>
         )}
       </div>
-      <p className="mt-2 text-center text-[0.7rem] text-[var(--faint)]">
+      <p className="mt-2 text-center text-xs text-muted-foreground">
         Answers come only from College Scorecard data and hand-verified opportunity records. Always confirm deadlines on the official page.
       </p>
     </div>

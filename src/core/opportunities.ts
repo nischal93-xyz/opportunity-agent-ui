@@ -61,6 +61,8 @@ export interface OpportunitySearch {
   /** Only records with a deadline within this many days. */
   within_days?: number;
   university?: string;
+  /** The school's state, so state programs for other states are left out. */
+  university_state?: string;
   /** Hide records the student cannot apply to as a non-U.S. citizen. */
   international?: boolean;
   include_expired?: boolean;
@@ -102,6 +104,7 @@ export class OpportunityIndex {
     rows = rows.filter(({ o }) => {
       if (s.type && o.type !== s.type) return false;
       if (s.university && o.university_ref !== s.university && o.university_ref !== null) return false;
+      if (s.university_state && o.scope === "state" && o.state !== s.university_state) return false;
       if (s.international && requiresUsStatus(o)) return false;
       if (o.status === "expired" && !s.include_expired) return false;
       if (s.upcoming && !(o.status === "open" || o.status === "closing_soon")) return false;

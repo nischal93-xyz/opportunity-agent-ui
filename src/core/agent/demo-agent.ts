@@ -188,7 +188,7 @@ function detailAnswer(u: University, q: ParsedQuery, localOpps: number, p?: Chat
   if (want("grad")) rows.push(["Graduation rate", pct(u.grad_rate)]);
   if (want("earnings")) rows.push(["Median earnings 10 years after entry", usd(u.median_earnings_10y)]);
   if (want("intl")) rows.push(["International undergrads", pct(u.intl_share)]);
-  if (want("first_gen")) rows.push(["First generation students", pct(u.first_gen_share)]);
+  if (want("first_gen")) rows.push(["First-generation students", pct(u.first_gen_share)]);
   if (want("size") && focus.length) rows.push(["Undergraduates", fmtInt(u.size)]);
   if (rows.length) {
     out.push("| | |", "|---|---|", ...rows.map(([k, v]) => `| ${k} | ${v} |`), "");
@@ -249,11 +249,16 @@ function compareAnswer(q: ParsedQuery): string {
     if (vals[0].v === vals[1].v) return;
     notes.push(`- ${label}: **${displayName(vals[0].u.name)}** at ${fmt(vals[0].v)}`);
   };
-  best(q.inState ? "Lowest in-state tuition" : "Lowest out-of-state tuition", (u) => (q.inState ? u.tuition_in_state : u.tuition_out_state), true, fmtUsd);
-  best("Lowest average net price", (u) => u.net_price, true, fmtUsd);
-  best("Highest graduation rate", (u) => u.grad_rate, false, fmtPct);
-  best("Highest median earnings", (u) => u.median_earnings_10y, false, fmtUsd);
-  if (q.cip) best(`Largest ${CIP_FAMILIES[q.cip]} share`, (u) => programShare(u, q.cip!) || null, false, fmtPct);
+  // Two schools: comparatives ("Lower"); three or more: superlatives ("Lowest").
+  const two = us.length === 2;
+  const low = two ? "Lower" : "Lowest";
+  const high = two ? "Higher" : "Highest";
+  const large = two ? "Larger" : "Largest";
+  best(`${low} ${q.inState ? "in-state" : "out-of-state"} tuition`, (u) => (q.inState ? u.tuition_in_state : u.tuition_out_state), true, fmtUsd);
+  best(`${low} average net price`, (u) => u.net_price, true, fmtUsd);
+  best(`${high} graduation rate`, (u) => u.grad_rate, false, fmtPct);
+  best(`${high} median earnings`, (u) => u.median_earnings_10y, false, fmtUsd);
+  if (q.cip) best(`${large} ${CIP_FAMILIES[q.cip]} share`, (u) => programShare(u, q.cip!) || null, false, fmtPct);
   const out = [
     `Here's a side-by-side from the College Scorecard records${q.cip ? `, with ${CIP_FAMILIES[q.cip]} called out` : ""}:`,
     "",
@@ -294,7 +299,7 @@ function listAnswer(q: ParsedQuery, shown: University[], total: number, ctx: Too
     tuition: q.inState ? "lowest in-state tuition" : "lowest out-of-state tuition", net_price: "lowest average net price",
     selectivity: "lowest admission rate", admission_rate: "highest admission rate", earnings: "highest median earnings",
     value: "earnings per dollar of net price", grad_rate: "highest graduation rate", size: "most undergraduates",
-    intl_share: "largest share of international undergrads", first_gen_share: "largest share of first generation students",
+    intl_share: "largest share of international undergrads", first_gen_share: "largest share of first-generation students",
     program_share: q.cip ? `largest share of ${CIP_FAMILIES[q.cip]} degrees` : "size",
   };
   const sortKey = q.sort ?? (q.cip ? "program_share" : "size");
@@ -354,7 +359,7 @@ function opportunitiesAnswer(ctx: ToolContext, q: ParsedQuery, p: ChatProfile | 
     university: school?.id,
     international: international || undefined,
     include_expired: named.length ? true : undefined,
-    limit: 6,
+    limit: school ? 10 : 6,
   };
   const r = call("search_opportunities", args) as { results: ReturnType<typeof compactOpportunity>[]; total_matches: number };
   const st = (id: string) => withStatus(ctx.opps.get(id)!, ctx.today);
@@ -390,12 +395,47 @@ function opportunitiesAnswer(ctx: ToolContext, q: ParsedQuery, p: ChatProfile | 
 
   const label = q.oppType === "aid" ? "financial aid deadlines" : q.oppType ? `${q.oppType === "research" ? "research programs" : `${q.oppType}s`}` : "opportunities";
   const window = q.withinDays ? ` due in the next ${q.withinDays} days` : "";
-  const intro = `${introFor(p)}I found ${r.total_matches} verified ${topic === "cs" ? "CS-relevant " : topic ? `${topic} ` : ""}${label}${school ? ` for ${displayName(school.name)} students` : ""}${window}${international ? " that don't require U.S. citizenship or residency" : ""}. Soonest first:`;
+  if (school) return schoolScopedAnswer(school, results, { label, window, topic, international, p });
+  const intro = `${introFor(p)}I found ${r.total_matches} verified ${topic === "cs" ? "CS-relevant " : topic ? `${topic} ` : ""}${label}${window}${international ? " that don't require U.S. citizenship or residency" : ""}. Soonest first:`;
   const out = [intro.charAt(0).toUpperCase() + intro.slice(1), "", ...results.map((o) => oppBlock(o, international))];
   const restricted = results.filter(requiresUsStatus).length;
   if (!international && restricted) out.push("", `${restricted === 1 ? "One of these is" : `${restricted} of these are`} limited to U.S. citizens or residents. If you're an international student, tell me and I'll filter ${restricted === 1 ? "it" : "them"} out.`);
   if (international) out.push("", "As an international student, also ask your school's international office about on-campus jobs and CPT for internships; those rules depend on your visa, which I can't check.");
   if (results.some((o) => !o.deadline)) out.push("", "Where a deadline says \"not published\", the official page didn't list a date when it was last checked. Don't assume one.");
+  out.push("", "Click a chip to see the source page and when it was last verified.");
+  return out.join("\n");
+}
+
+/**
+ * "Scholarships at UToledo": keep the school's own awards apart from national ones its
+ * students can also apply to, and say plainly when the index has none of the former.
+ */
+function schoolScopedAnswer(
+  school: University,
+  results: OpportunityWithStatus[],
+  o: { label: string; window: string; topic: string | undefined; international: boolean; p: ChatProfile | undefined },
+): string {
+  const name = displayName(school.name);
+  const what = `${o.topic === "cs" ? "CS-relevant " : o.topic ? `${o.topic} ` : ""}${o.label}`;
+  const own = results.filter((x) => x.scope === "institutional");
+  const state = results.filter((x) => x.scope === "state");
+  const national = results.filter((x) => x.scope === "national");
+  const intl = o.international ? " that don't require U.S. citizenship or residency" : "";
+  const out: string[] = [`${introFor(o.p)}Here's what I have for ${name} students${o.window}${intl}, split by who runs it.`, ""];
+
+  out.push(`**School-specific: run by ${name}**`, "");
+  if (own.length) out.push(...own.map((x) => oppBlock(x, o.international)));
+  else out.push(`I don't have any ${name}-specific ${what}${o.window} in my verified index yet. That doesn't mean there are none: check ${name}'s financial aid and undergraduate research offices.`);
+  if (state.length) {
+    out.push("", `**State programs: for ${school.state} residents**`, "", ...state.map((x) => oppBlock(x, o.international)));
+  }
+  out.push("", `**National: open to students at any eligible school, including ${name}**`, "");
+  if (national.length) out.push(...national.map((x) => oppBlock(x, o.international)));
+  else out.push(`No national ${what}${o.window}${intl} in my verified index.`);
+
+  const restricted = results.filter(requiresUsStatus).length;
+  if (!o.international && restricted) out.push("", `${restricted === 1 ? "One of these is" : `${restricted} of these are`} limited to U.S. citizens or residents. If you're an international student, tell me and I'll filter ${restricted === 1 ? "it" : "them"} out.`);
+  if (results.some((x) => !x.deadline)) out.push("", "Where a deadline says \"not published\", the official page didn't list a date when it was last checked. Don't assume one.");
   out.push("", "Click a chip to see the source page and when it was last verified.");
   return out.join("\n");
 }

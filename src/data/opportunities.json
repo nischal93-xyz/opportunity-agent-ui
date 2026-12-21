@@ -68,7 +68,7 @@
         "summer",
         "paid"
       ],
-      "citizenship": null
+      "citizenship": "U.S. citizens or lawful permanent residents"
     },
     {
       "id": "doe-suli",
@@ -94,7 +94,7 @@
         "engineering",
         "physics"
       ],
-      "citizenship": null
+      "citizenship": "U.S. citizens or lawful permanent residents"
     },
     {
       "id": "fafsa-2027-28",
@@ -138,7 +138,7 @@
         "any major",
         "first gen"
       ],
-      "citizenship": null
+      "citizenship": "U.S. citizens or nationals"
     },
     {
       "id": "gilman-winter-2027",
@@ -159,7 +159,7 @@
         "any major",
         "first gen"
       ],
-      "citizenship": null
+      "citizenship": "U.S. citizens or nationals"
     },
     {
       "id": "goldwater-2027",
@@ -470,7 +470,7 @@
         "nomination",
         "policy"
       ],
-      "citizenship": null
+      "citizenship": "U.S. citizens or U.S. nationals (or expecting citizenship by the award date)"
     },
     {
       "id": "udall-scholarship-2027",
@@ -492,7 +492,7 @@
         "native american",
         "nomination"
       ],
-      "citizenship": null
+      "citizenship": "U.S. citizens, nationals or lawful permanent residents"
     },
     {
       "id": "utoledo-ayrp",

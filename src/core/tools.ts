@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { opportunityCitation, universityCitation, type Citation } from "./citations.ts";
+import { opportunityCitation, scopeLabel, universityCitation, type Citation } from "./citations.ts";
 import { matchProfile, programsFor, type OpportunityMatch } from "./match.ts";
 import type { OpportunityIndex } from "./opportunities.ts";
 import { parseResumeText, type ResumeProfile } from "./resume.ts";
@@ -99,6 +99,8 @@ export function compactOpportunity(o: OpportunityWithStatus) {
     title: o.title,
     organization: o.organization,
     type: o.type,
+    scope: o.scope,
+    scope_label: scopeLabel(o),
     status: o.status,
     deadline: o.deadline ?? "not published",
     days_left: o.days_left,
@@ -153,13 +155,18 @@ export function searchOpportunities(ctx: ToolContext, a: ToolArgs<"search_opport
   const r = ctx.opps.search(
     {
       q: a.query, type: a.type, upcoming: a.upcoming, within_days: a.within_days,
-      university: school?.id, international: a.international ?? ctx.profile?.international,
+      university: school?.id, university_state: school?.state, international: a.international ?? ctx.profile?.international,
       include_expired: a.include_expired, limit: a.limit ?? 6,
     },
     ctx.today,
   );
   return {
-    result: { today: ctx.today, total_matches: r.total, results: r.results.map(compactOpportunity) },
+    result: {
+      today: ctx.today,
+      ...(school ? { school: { id: school.id, name: displayName(school.name) }, school_specific_matches: r.results.filter((o) => o.scope === "institutional").length } : {}),
+      total_matches: r.total,
+      results: r.results.map(compactOpportunity),
+    },
     citations: r.results.map(opportunityCitation),
   };
 }

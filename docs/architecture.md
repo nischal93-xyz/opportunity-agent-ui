@@ -1,6 +1,6 @@
 # OpportunityAgent architecture
 
-OpportunityAgent is a chat app that helps first generation and international students find
+OpportunityAgent is a chat app that helps first-generation and international students find
 universities, scholarships, internships and undergraduate research programs. Every answer is
 built from records retrieved from a local, versioned dataset, and every number or deadline in
 an answer carries a citation to the record it came from.

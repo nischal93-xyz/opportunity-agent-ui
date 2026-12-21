@@ -1,11 +1,16 @@
 import { Fragment, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Citation } from "../../core/citations.ts";
+import ScopeBadge from "../components/ScopeBadge.tsx";
 import { citationOrder, parseBlocks } from "./md-parse.ts";
 
 /**
  * A small markdown renderer for agent answers: paragraphs, **bold**, *italic*, `code`,
  * links, bullet and numbered lists (with indented continuation lines), pipe tables, and
- * [[ID]] citation markers. No HTML is ever injected.
+ * [[ID]] citation markers. No HTML is ever injected. Tables and chips are shadcn
+ * primitives.
  */
 export interface MdProps {
   text: string;
@@ -14,9 +19,35 @@ export interface MdProps {
   streaming?: boolean;
 }
 
+type Cites = Map<string, { n: number; c?: Citation }>;
+
 const INLINE = /(\[\[(?:U\d+|O:[a-z0-9-]+)\]\]|\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)\s]+\)|https?:\/\/[^\s)|]+|\*[^*\s][^*]*\*)/g;
 
-function Inline({ text, cites, onCite }: { text: string; cites: Map<string, { n: number; c?: Citation }>; onCite: (c: Citation) => void }) {
+function CitationChip({ n, c, onCite }: { n: number; c: Citation; onCite: (c: Citation) => void }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon-xs"
+          className="mx-0.5 h-5 w-auto min-w-5 -translate-y-px px-1 align-middle font-mono text-[0.6875rem] tabular-nums"
+          onClick={() => onCite(c)}
+          aria-label={`Source ${n}: ${c.title}`}
+          data-testid="citation-chip"
+        >
+          {n}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-72">
+        <div className="font-medium">{c.title}</div>
+        <div className="opacity-80">{c.source_label}</div>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+function Inline({ text, cites, onCite, badged }: { text: string; cites: Cites; onCite: (c: Citation) => void; badged: Set<string> }) {
   const parts = text.split(INLINE);
   return (
     <>
@@ -25,19 +56,16 @@ function Inline({ text, cites, onCite }: { text: string; cites: Map<string, { n:
         const m = p.match(/^\[\[(.+)\]\]$/);
         if (m) {
           const entry = cites.get(m[1]);
-          if (!entry?.c) return <sup key={i} className="text-[var(--faint)]">[?]</sup>;
+          if (!entry?.c) return <sup key={i} className="text-muted-foreground">[?]</sup>;
           const c = entry.c;
+          // Opportunities get their scope badge next to the first chip only.
+          const showScope = c.kind === "opportunity" && c.scope && !badged.has(c.id);
+          if (showScope) badged.add(c.id);
           return (
-            <button
-              key={i}
-              type="button"
-              data-testid="citation-chip"
-              onClick={() => onCite(c)}
-              title={`${c.title} · ${c.source_label}`}
-              className="mx-0.5 inline-flex h-[1.35rem] min-w-[1.35rem] -translate-y-[1px] items-center justify-center rounded-full border border-[var(--line)] bg-[var(--chip)] px-1.5 align-middle font-mono text-[0.68rem] font-medium text-[var(--fg)] transition hover:border-[var(--accent)] hover:bg-[var(--accent)] hover:text-[var(--accent-fg)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
-            >
-              {entry.n}
-            </button>
+            <Fragment key={i}>
+              <CitationChip n={entry.n} c={c} onCite={onCite} />
+              {showScope && <ScopeBadge scope={c.scope!} />}
+            </Fragment>
           );
         }
         if (p.startsWith("**")) return <strong key={i}>{p.slice(2, -2)}</strong>;
@@ -60,28 +88,42 @@ export function Markdown({ text, citations, onCite, streaming }: MdProps) {
   const safe = streaming ? text.replace(/\[\[[^\]]*$/, "").replace(/\[$/, "") : text;
   const cites = citationOrder(safe, citations);
   const blocks = parseBlocks(safe);
+  const badged = new Set<string>();
+  const inline = (t: string) => <Inline text={t} cites={cites} onCite={onCite} badged={badged} />;
   const nodes: ReactNode[] = blocks.map((b, i) => {
     const last = i === blocks.length - 1 && streaming;
     if (b.kind === "table") {
       const [head, ...body] = b.rows;
       return (
-        <div key={i} className="table-wrap scroll-thin">
-          <table>
-            {head && <thead><tr>{head.map((h, j) => <th key={j}><Inline text={h} cites={cites} onCite={onCite} /></th>)}</tr></thead>}
-            <tbody>{body.map((r, j) => <tr key={j}>{r.map((c, k) => <td key={k}><Inline text={c} cites={cites} onCite={onCite} /></td>)}</tr>)}</tbody>
-          </table>
+        <div key={i} className="my-3 overflow-hidden rounded-lg border" data-testid="answer-table">
+          <Table>
+            {head && (
+              <TableHeader className="bg-muted/50">
+                <TableRow>{head.map((h, j) => <TableHead key={j} className={j === 0 ? "pl-3" : undefined}>{inline(h)}</TableHead>)}</TableRow>
+              </TableHeader>
+            )}
+            <TableBody>
+              {body.map((r, j) => (
+                <TableRow key={j}>
+                  {r.map((c, k) => (
+                    <TableCell key={k} className={k === 0 ? "pl-3 whitespace-normal text-muted-foreground" : "tabular-nums"}>{inline(c)}</TableCell>
+                  ))}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </div>
       );
     }
     if (b.kind === "ul" || b.kind === "ol") {
       const Tag = b.kind;
       return (
-        <Tag key={i} className={last ? "caret-list" : undefined}>
-          {b.items.map((it, j) => <li key={j} className={last && j === b.items.length - 1 ? "caret" : undefined}><Inline text={it} cites={cites} onCite={onCite} /></li>)}
+        <Tag key={i}>
+          {b.items.map((it, j) => <li key={j} className={last && j === b.items.length - 1 ? "caret" : undefined}>{inline(it)}</li>)}
         </Tag>
       );
     }
-    return <p key={i} className={last ? "caret" : undefined}><Inline text={(b as { text: string }).text} cites={cites} onCite={onCite} /></p>;
+    return <p key={i} className={last ? "caret" : undefined}>{inline((b as { text: string }).text)}</p>;
   });
-  return <div className="prose-oa">{nodes.length ? nodes : streaming ? <p className="caret" /> : null}</div>;
+  return <div className="answer">{nodes.length ? nodes : streaming ? <p className="caret" /> : null}</div>;
 }

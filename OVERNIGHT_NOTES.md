@@ -303,3 +303,31 @@ Setup:
   national, 1 state, 6 school-specific (all UToledo). The schema refuses
   `institutional` without a `university_ref` and vice versa.
 - Shortcut hints follow platform order: ⇧⌘O on macOS, Ctrl+Shift+O elsewhere.
+
+## Slice 3: chat, comparisons and scope
+
+- Chat surface on primitives: answer tables are `Table`, citation chips are outline
+  `Button`s with a `Tooltip` (title + source), tool steps and the verification result
+  are `Badge`s, mode notices and errors are `Alert`s, the composer is `Textarea` +
+  `Button`, starters are `Card`s, thinking state is `Skeleton`. The temporary CSS
+  bridge from slice 1 is gone; the only custom CSS left is answer typography
+  (`.answer`) and the streaming caret.
+- Scope in chat: the first chip for an opportunity is followed by its scope badge
+  (National / State / School-specific). The demo planner splits any school-scoped
+  question ("UToledo CS scholarships") into "School-specific: run by <school>", "State
+  programs" (only when the program's state matches the school's) and "National", and
+  says plainly when the index has no school-specific ones. Tool output now carries
+  `scope`, `scope_label` and `school_specific_matches`, and the LLM prompt has the same
+  rule.
+- Two-school comparisons say Lower/Higher/Larger; three or more keep Lowest/Highest.
+- Data fix found while testing scope: an international student asking for UToledo
+  scholarships was shown Gilman, Truman, Udall and DOE SULI/CCI because those records
+  had no citizenship rule. I checked each official eligibility page today and recorded
+  what they say (Gilman: U.S. citizens or nationals; Truman: U.S. citizens or
+  nationals; Udall: citizens, nationals or permanent residents, per the 2027
+  eligibility PDF; SULI and CCI: citizens or lawful permanent residents). SWE and Jack
+  Kent Cooke pages state no citizenship rule, so they stay unrestricted. 17 records are
+  now citizen/resident-restricted.
+- Copy: "first-generation" everywhere in UI and prompt text.
+- 6 new eval cases (scope split, own-awards-first, state program in and out of state,
+  comparatives for two, superlatives for three). 68 tests.

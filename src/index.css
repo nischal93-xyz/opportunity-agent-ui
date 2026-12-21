@@ -184,18 +184,3 @@
     transition-duration: 0.001ms !important;
   }
 }
-
-/* TEMPORARY (slice 1 only): old variable names mapped onto shadcn tokens while the
-   components migrate. Removed in slice 3. */
-:root, .dark {
-  --bg: var(--background); --surface: var(--card); --surface-2: var(--muted);
-  --fg: var(--foreground); --fg-strong: var(--foreground); --faint: var(--muted-foreground);
-  --line: var(--border); --line-soft: var(--border); --accent-fg: var(--primary-foreground);
-  --sky: var(--ring); --chip: var(--secondary); --ok: var(--success); --warn: var(--warning);
-}
-.label { font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted-foreground); }
-.prose-oa { @apply text-[0.9375rem] leading-7; }
-.skeleton { @apply animate-pulse rounded-md bg-accent; }
-.fade-up {}
-.scroll-thin {}
-.font-display { font-family: var(--font-sans); }
