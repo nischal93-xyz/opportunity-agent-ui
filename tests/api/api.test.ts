@@ -16,14 +16,27 @@ async function readSse(res: Response): Promise<ChatEvent[]> {
 
 describe("GET /api/health", () => {
   it("reports demo mode and dataset sizes without a key", async () => {
-    const r = api().health();
+    const r = await api().health();
     const b = await r.json();
     expect(b).toMatchObject({ ok: true, mode: "demo", model: null, universities: 1385, today: "2026-12-21" });
     expect(b.opportunities).toBeGreaterThanOrEqual(20);
   });
+  const models = (ids: string[]) => (async () => new Response(JSON.stringify({ data: ids.map((id) => ({ id, active: true })) }))) as unknown as typeof fetch;
   it("reports llm mode when a key is set", async () => {
-    const b = await createHandlers({ env: { GROQ_API_KEY: "x" }, now }).health().json();
+    const h = createHandlers({ env: { GROQ_API_KEY: "x" }, now, fetch: models(["llama-3.3-70b-versatile", "openai/gpt-oss-120b"]) });
+    const b = await (await h.health()).json();
     expect(b).toMatchObject({ mode: "llm", model: "llama-3.3-70b-versatile" });
+  });
+  it("switches to an available model when the configured one isn't accessible to the key", async () => {
+    const h = createHandlers({ env: { GROQ_API_KEY: "x" }, now, fetch: models(["openai/gpt-oss-20b", "openai/gpt-oss-120b", "whisper-large-v3"]) });
+    const b = await (await h.health()).json();
+    expect(b).toMatchObject({ mode: "llm", model: "openai/gpt-oss-120b" });
+    expect(b.models_available).toContain("openai/gpt-oss-20b");
+  });
+  it("keeps the configured model if the model list can't be fetched", async () => {
+    const down = (async () => new Response("nope", { status: 500 })) as unknown as typeof fetch;
+    const b = await (await createHandlers({ env: { GROQ_API_KEY: "x", GROQ_MODEL: "openai/gpt-oss-20b" }, now, fetch: down }).health()).json();
+    expect(b).toMatchObject({ mode: "llm", model: "openai/gpt-oss-20b" });
   });
 });
 

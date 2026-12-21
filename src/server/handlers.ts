@@ -14,7 +14,24 @@ export const DEFAULT_MODEL = "llama-3.3-70b-versatile";
 export const DEMO_NOTICE =
   "Grounded search: AI writing is off on this server (no model key is set), so this answer was assembled straight from the verified records. The facts and sources are the same.";
 
+/** Chat models with tool calling, best first. Used when GROQ_MODEL isn't available to the key. */
+export const MODEL_PREFERENCE = ["llama-3.3-70b-versatile", "openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.1-8b-instant"];
+
+export async function listGroqModels(apiKey: string, f: typeof fetch = fetch): Promise<string[]> {
+  const r = await f("https://api.groq.com/openai/v1/models", { headers: { authorization: `Bearer ${apiKey}` } });
+  if (!r.ok) throw new Error(`models list failed: ${r.status}`);
+  const b = (await r.json()) as { data?: { id: string; active?: boolean }[] };
+  return (b.data ?? []).filter((m) => m.active !== false).map((m) => m.id).sort();
+}
+
+export function pickModel(wanted: string, available: string[]): string {
+  if (available.includes(wanted)) return wanted;
+  return MODEL_PREFERENCE.find((m) => available.includes(m)) ?? wanted;
+}
+
 export interface HandlerOptions {
+  /** Inject fetch in tests (used to list Groq models). */
+  fetch?: typeof fetch;
   env?: Record<string, string | undefined>;
   now?: () => Date;
   /** Inject a model in tests; otherwise Groq is used when GROQ_API_KEY is set. */
@@ -33,8 +50,21 @@ export function createHandlers(opts: HandlerOptions = {}) {
   const today = (client?: string) => pinned ?? resolveToday(client, opts.now?.() ?? new Date(), env.APP_TIME_ZONE || "America/New_York");
   const chatLimiter = new RateLimiter(Number(env.CHAT_RATE_LIMIT ?? 20), 60_000);
   const readLimiter = new RateLimiter(120, 60_000);
-  const modelId = env.GROQ_MODEL || DEFAULT_MODEL;
+  const wanted = env.GROQ_MODEL || DEFAULT_MODEL;
   const llmEnabled = Boolean(opts.model || env.GROQ_API_KEY);
+  // Which chat models this key can actually use. A Groq project can restrict model
+  // access, so the configured model may 404; then we pick the next preferred one.
+  let resolved: Promise<{ id: string; available: string[] | null }> | null = null;
+  const resolveModel = () => {
+    if (opts.model || !env.GROQ_API_KEY) return Promise.resolve({ id: wanted, available: null });
+    resolved ??= listGroqModels(env.GROQ_API_KEY, opts.fetch ?? fetch)
+      .then((available) => ({ id: pickModel(wanted, available), available }))
+      .catch(() => {
+        resolved = null; // retry on the next request
+        return { id: wanted, available: null };
+      });
+    return resolved;
+  };
 
   const limited = (limiter: RateLimiter, req: Request) => {
     const r = limiter.check(clientIp(req));
@@ -42,12 +72,14 @@ export function createHandlers(opts: HandlerOptions = {}) {
   };
 
   return {
-    health(): Response {
+    async health(): Promise<Response> {
       const ctx = makeContext(today());
+      const m = llmEnabled ? await resolveModel() : null;
       return json({
         ok: true,
         mode: llmEnabled ? "llm" : "demo",
-        model: llmEnabled ? modelId : null,
+        model: m ? m.id : null,
+        ...(m?.available ? { models_available: m.available } : {}),
         universities: ctx.unis.size,
         opportunities: ctx.opps.all.length,
         data_release: ctx.unis.meta.data_release,
@@ -126,6 +158,7 @@ export function createHandlers(opts: HandlerOptions = {}) {
       });
       let events: AsyncGenerator<ChatEvent>;
       if (llmEnabled) {
+        const { id: modelId } = await resolveModel();
         const model = opts.model ?? createGroq({ apiKey: env.GROQ_API_KEY })(modelId);
         events = streamLlmAgent(ctx, p.data.messages, profile, { model, modelId });
       } else {
