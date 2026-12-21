@@ -38,6 +38,17 @@ function buildTools(ctx: ToolContext, sink: Map<string, Citation>) {
   };
 }
 
+/** Short, secret-free description of a model error for logs and the meta event. */
+export function describeError(err: unknown): string {
+  const e = err as { statusCode?: number; status?: number; name?: string; message?: string; responseBody?: string; cause?: unknown };
+  const status = e?.statusCode ?? e?.status;
+  let msg = e?.message ?? String(err);
+  if (e?.responseBody) msg += ` | ${e.responseBody}`;
+  else if (e?.cause && (e.cause as { message?: string }).message) msg += ` | cause: ${(e.cause as { message?: string }).message}`;
+  msg = msg.replace(/gsk_[A-Za-z0-9]+/g, "gsk_***").replace(/\s+/g, " ").slice(0, 300);
+  return `${status ? `${status} ` : ""}${e?.name ?? "Error"}: ${msg}`;
+}
+
 /**
  * Mastra agent on Groq. Before the model runs, the deterministic planner retrieves the
  * records the question obviously needs and puts them in the prompt, so the model always has
@@ -93,7 +104,11 @@ export async function* streamLlmAgent(
       const notice = status === 429
         ? "Grounded search: the AI model is busy (rate limited) right now, so this answer was assembled straight from the verified records. The facts and sources are the same."
         : "Grounded search: the AI model didn't respond, so this answer was assembled straight from the verified records. The facts and sources are the same.";
-      yield* streamDemoAgent(ctx, messages, profile, {}, notice);
+      const reason = describeError(err);
+      console.error(`[llm-agent] falling back to grounded search: ${reason}`);
+      for await (const e of streamDemoAgent(ctx, messages, profile, {}, notice)) {
+        yield e.type === "meta" ? { ...e, reason } : e;
+      }
       return;
     }
     yield { type: "error", code: "model_error", message: "The answer was cut off. Try again." };

@@ -4,7 +4,7 @@ import type { VerifyResult } from "./verify.ts";
 export type ChatMode = "llm" | "demo";
 
 export type ChatEvent =
-  | { type: "meta"; mode: ChatMode; model?: string; notice?: string }
+  | { type: "meta"; mode: ChatMode; model?: string; notice?: string; /** Why the AI model was skipped (status + short message, secrets removed). */ reason?: string }
   | { type: "tool"; name: string; args: unknown }
   | { type: "citations"; citations: Citation[] }
   | { type: "token"; text: string }
