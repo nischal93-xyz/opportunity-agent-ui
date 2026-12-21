@@ -24,4 +24,10 @@ describe("answer markdown", () => {
     expect(out).not.toContain("%3E");
     expect(out).not.toContain("&lt;");
   });
+  it("drops bracket notes that are not citation markers", () => {
+    const out = html("None found. [[search_opportunities result shows total_matches 0]] Next.");
+    expect(out).not.toContain("search_opportunities");
+    expect(out).not.toContain("[[");
+  });
 });
+

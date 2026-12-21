@@ -20,7 +20,8 @@
   University of Michigan-Ann Arbor, and the answer says so.
 - The live model gets a per-turn checklist from the planner (parts, budget, rule-bending,
   city matches, assumed school names) so it covers every part too.
-- Checks: lint, typecheck, 98 unit/eval/API tests, 50 Playwright tests, build.
+- Bracket notes that aren't citation markers ("[[search result shows 0]]") are hidden.
+- Checks: lint, typecheck, 99 unit/eval/API tests, 50 Playwright tests, build.
 
 ## Off-topic and creative requests (Dec 21, 2026, from a live test)
 

@@ -92,7 +92,9 @@ function Inline({ text, cites, onCite, badged }: { text: string; cites: Cites; o
 
 export function Markdown({ text, citations, onCite, streaming }: MdProps) {
   // Hide a half-streamed marker such as "[[U2068" until it is complete.
-  const safe = streaming ? text.replace(/\[\[[^\]]*$/, "").replace(/\[$/, "") : text;
+  const cut = streaming ? text.replace(/\[\[[^\]]*$/, "").replace(/\[$/, "") : text;
+  // Drop bracket notes that aren't citation markers, e.g. "[[search result shows 0]]".
+  const safe = cut.replace(/\s?\[\[(?!(?:U\d+|O:[a-z0-9-]+)\]\])[^\]]*\]\]/g, "");
   const cites = citationOrder(safe, citations);
   const blocks = parseBlocks(safe);
   const badged = new Set<string>();
