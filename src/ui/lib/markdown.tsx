@@ -64,7 +64,7 @@ function Inline({ text, cites, onCite, badged }: { text: string; cites: Cites; o
           return (
             <Fragment key={i}>
               <CitationChip n={entry.n} c={c} onCite={onCite} />
-              {showScope && <ScopeBadge scope={c.scope!} />}
+              {showScope && <span className="ml-1 inline-flex align-middle"><ScopeBadge scope={c.scope!} /></span>}
             </Fragment>
           );
         }

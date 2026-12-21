@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { opportunityCitation, scopeLabel, universityCitation, type Citation } from "./citations.ts";
 import { matchProfile, programsFor, type OpportunityMatch } from "./match.ts";
-import type { OpportunityIndex } from "./opportunities.ts";
+import { statusFit, type OpportunityIndex } from "./opportunities.ts";
 import { parseResumeText, type ResumeProfile } from "./resume.ts";
 import { displayName, fmtPct, fmtUsd, normalise } from "./text.ts";
 import type { OpportunityWithStatus, University } from "./types.ts";
@@ -49,6 +49,8 @@ export const toolSchemas = {
     within_days: z.number().int().min(1).max(400).nullish(),
     university: z.string().max(120).nullish().describe("Include programs specific to this school"),
     international: z.boolean().nullish().describe("Hide programs limited to U.S. citizens or residents"),
+    citizenship_status: z.enum(["citizen", "permanent_resident", "international"]).nullish().describe("The student's status; each result then says if they can apply (fit_for_student)"),
+    fit: z.enum(["yes", "no", "not_stated"]).nullish().describe("With citizenship_status: only records the student can (yes) or can't (no) apply to"),
     include_expired: z.boolean().nullish(),
     limit: z.number().int().min(1).max(10).nullish(),
   }),
@@ -174,16 +176,18 @@ export function searchOpportunities(ctx: ToolContext, a: ToolArgs<"search_opport
     {
       q: a.query, type: a.type, upcoming: a.upcoming, within_days: a.within_days,
       university: school?.id, university_state: school?.state, international: a.international ?? ctx.profile?.international,
+      status: a.citizenship_status, fit: a.fit,
       include_expired: a.include_expired, limit: a.limit ?? 6,
     },
     ctx.today,
   );
+  const fitLabel = { yes: "yes, the record names this status", no: "no, the record excludes this status", not_stated: "the official page lists no citizenship requirement" };
   return {
     result: {
       today: ctx.today,
       ...(school ? { school: { id: school.id, name: displayName(school.name) }, school_specific_matches: r.results.filter((o) => o.scope === "institutional").length } : {}),
       total_matches: r.total,
-      results: r.results.map(compactOpportunity),
+      results: r.results.map((o) => ({ ...compactOpportunity(o), ...(a.citizenship_status ? { fit_for_student: fitLabel[statusFit(o, a.citizenship_status)] } : {}) })),
     },
     citations: r.results.map(opportunityCitation),
   };

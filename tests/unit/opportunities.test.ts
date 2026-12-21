@@ -125,3 +125,19 @@ describe("citizenship rule on the real data", () => {
     ]);
   });
 });
+
+describe("citizenship fit by status", () => {
+  const o = (citizenship: string | null) => ({ citizenship } as never);
+  it("reads each record's rule for permanent residents", async () => {
+    const { statusFit } = await import("../../src/core/opportunities.ts");
+    expect(statusFit(o("U.S. citizens or lawful permanent residents"), "permanent_resident")).toBe("yes");
+    expect(statusFit(o("U.S. citizens or nationals"), "permanent_resident")).toBe("no");
+    expect(statusFit(o("U.S. citizens only"), "permanent_resident")).toBe("no");
+    expect(statusFit(o("U.S. citizens and eligible noncitizens"), "permanent_resident")).toBe("yes");
+    expect(statusFit(o("For international (non-U.S.) students"), "permanent_resident")).toBe("no");
+    expect(statusFit(o(null), "permanent_resident")).toBe("not_stated");
+    expect(statusFit(o("For international (non-U.S.) students"), "international")).toBe("yes");
+    expect(statusFit(o("U.S. citizens only"), "international")).toBe("no");
+  });
+});
+

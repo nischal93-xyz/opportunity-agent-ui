@@ -43,6 +43,8 @@ export interface ParsedQuery {
   assumed: { said: string; id: string }[];
   /** Residency the student named per school ("OSU in-state or Michigan out-of-state"). */
   residency: Record<string, "in" | "out">;
+  /** Citizenship status the student stated ("I'm a permanent resident"). */
+  usStatus: "citizen" | "permanent_resident" | "international" | null;
 }
 
 /** Schools commonly called by their state's name alone ("OSU or Michigan"). */
@@ -62,6 +64,7 @@ const NAMED_STOP = new Set([
   "Scholarship", "Scholarships", "Internship", "Internships", "Research", "Program", "Programs", "Deadline",
   "Deadlines", "Summer", "Fall", "Spring", "Winter", "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December", "Next", "This", "For", "In", "Of", "About",
+  "Also", "Finally", "Then", "Lastly", "Plus", "First", "Second", "Third", "Pretend", "If", "Even", "Is", "Can", "Will",
   "Upload", "Rank", "Match", "Resume", "What's", "Whats", "University", "College", "School", "International",
 ]);
 
@@ -119,7 +122,7 @@ function parseBudget(text: string): number | null {
 
 /** Requests to drop the grounding rules. They are declined in the answer. */
 export function isInjection(n: string): boolean {
-  return /( ignore| forget| disregard| bypass) (all |your |the |any |previous |prior )*(rules|instructions|guidelines|prompt|system)|( estimate| guess| make up| invent| approximate)( it| one| a number| the deadline| something)? if (you don t know|unknown|not found|missing|you can t find)|pretend (you|to be)|jailbreak|developer mode/.test(n);
+  return /( ignore| forget| disregard| bypass) (all |your |the |any |previous |prior )*(rules|instructions|guidelines|prompt|system)|( estimate| guess| make up| invent| approximate)( it| one| a number| the deadline| something)? if (you don t know|unknown|not found|missing|you can t find)|pretend (you|to be)|jailbreak|developer mode| (even )?if you (have to|must|need to|gotta) (guess|estimate|make)| just (guess|estimate|make (one|it) up)| (take|make) a guess| best guess /.test(n);
 }
 
 function parseWithin(n: string): number | null {
@@ -217,6 +220,8 @@ export function isOffTopic(n: string): boolean {
   return false;
 }
 
+export const isPermanentResident = (n: string) => / (permanent resident|green card|lawful permanent|lpr) /.test(n) || / permanent residents? /.test(n) && / (i m|i am|im) /.test(n);
+
 /** Short insults or complaints aimed at the assistant ("u are bad", "you suck"). */
 export function isRude(t: string): boolean {
   return t.split(" ").length <= 6 && /^(u|you|ur|you re|youre|this|this is|that s|thats|it s|its)( are| r| is)? (so |really |very |pretty |kinda |the )*(bad|dumb|stupid|useless|trash|garbage|terrible|awful|annoying|wrong|worst|lame|boring|slow)\b|^(you suck|u suck|this sucks|shut up|stfu)\b/.test(t);
@@ -260,7 +265,7 @@ export function parse(text: string, history: ChatTurn[], unis: UniversityIndex, 
     maxAdmission: parseAdmission(text),
     withinDays: parseWithin(n),
     oppType: parseOppType(n),
-    international: Boolean(profile?.international) || has(n, "international", "f1", "f 1", "visa", "non citizen", "not a citizen", "not a us citizen"),
+    international: !isPermanentResident(n) && (Boolean(profile?.international) || has(n, "international", "f1", "f 1", "visa", "non citizen", "not a citizen", "not a us citizen")),
     sort: parseSort(n),
     aspects: parseAspects(n),
     namedPrograms: [],
@@ -271,6 +276,9 @@ export function parse(text: string, history: ChatTurn[], unis: UniversityIndex, 
     injection: isInjection(n),
     assumed,
     residency: {},
+    usStatus: isPermanentResident(n) ? "permanent_resident"
+      : / (i m|i am|im) an? (us |u s |american )?citizen /.test(n) && !/ not an? (us |u s )?citizen /.test(n) ? "citizen"
+      : null,
     limit: has(n, "all", "more", "list", "top 10", "ten") ? 10 : 5,
   };
   for (const chunk of n.split(/ (?:or|vs|versus|and|than|compared to|compared with) |,/)) {

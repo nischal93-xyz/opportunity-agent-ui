@@ -67,6 +67,9 @@ export interface OpportunitySearch {
   university_state?: string;
   /** Hide records the student cannot apply to as a non-U.S. citizen. */
   international?: boolean;
+  /** With `fit`: keep only records that are (or aren't) open to this status. */
+  status?: UsStatus;
+  fit?: StatusFit;
   include_expired?: boolean;
   limit?: number;
 }
@@ -77,6 +80,23 @@ const CITIZEN_ONLY = /^(u\.s\. citizens|requires fafsa)/i;
 /** True when the record says it is limited to U.S. citizens / residents. */
 export function requiresUsStatus(o: Opportunity): boolean {
   return Boolean(o.citizenship && CITIZEN_ONLY.test(o.citizenship));
+}
+
+export type UsStatus = "citizen" | "permanent_resident" | "international";
+export type StatusFit = "yes" | "no" | "not_stated";
+
+/**
+ * Can a student with this status apply, going only by the record's citizenship text?
+ * "not_stated" when the source page gave no rule. Permanent residents count as "eligible
+ * noncitizens" for the FAFSA, so FAFSA-gated records are a yes for them.
+ */
+export function statusFit(o: Opportunity, status: UsStatus): StatusFit {
+  const c = (o.citizenship ?? "").toLowerCase();
+  if (!c) return "not_stated";
+  if (/for international/.test(c)) return status === "international" ? "yes" : "no";
+  if (status === "citizen") return /citizen|fafsa/.test(c) ? "yes" : "not_stated";
+  if (status === "permanent_resident") return /permanent resident|eligible noncitizen|fafsa/.test(c) ? "yes" : /citizen/.test(c) ? "no" : "not_stated";
+  return CITIZEN_ONLY.test(o.citizenship ?? "") ? "no" : "not_stated";
 }
 
 export class OpportunityIndex {
@@ -108,6 +128,7 @@ export class OpportunityIndex {
       if (s.university && o.university_ref !== s.university && o.university_ref !== null) return false;
       if (s.university_state && o.scope === "state" && o.state !== s.university_state) return false;
       if (s.international && requiresUsStatus(o)) return false;
+      if (s.status && s.fit && statusFit(o, s.status) !== s.fit) return false;
       if (o.status === "expired" && !s.include_expired) return false;
       if (s.upcoming && !(o.status === "open" || o.status === "closing_soon")) return false;
       if (s.within_days !== undefined && (o.days_left === null || o.days_left < 0 || o.days_left > s.within_days)) return false;

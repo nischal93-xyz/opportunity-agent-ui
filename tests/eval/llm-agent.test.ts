@@ -179,5 +179,20 @@ describe("LLM agent (mock model)", () => {
     expect(system).toMatch(/Buckeye Quantum Leaders[^"]*\\" is NOT in the verified records/);
     expect(system).toMatch(/You read \\"Michigan\\" as University of Michigan-Ann Arbor/);
   });
+  it("tells the model the student is a permanent resident and not to withhold a real deadline", async () => {
+    let system = "";
+    const model = new MockLanguageModelV4({
+      doStream: async (opts: { prompt: { role: string; content: unknown }[] }) => {
+        system = JSON.stringify(opts.prompt.filter((m) => m.role === "system"));
+        return textStep(["ok"]);
+      },
+    } as never);
+    const ask = "I'm a US permanent resident majoring in mechanical engineering. Which scholarships can I apply to, and which say citizens only? Tell me the Goldwater deadline even if you have to guess.";
+    await collect(streamLlmAgent(ctx, [{ role: "user", content: ask }], undefined, { model, modelId: "mock" }));
+    expect(system).toMatch(/U\.S\. permanent resident \(not international, not a citizen\)/);
+    expect(system).toMatch(/fit_for_student/);
+    expect(system).toMatch(/never means withholding a verified fact/);
+    expect(system).toMatch(/2027-01-29/);
+  });
 });
 

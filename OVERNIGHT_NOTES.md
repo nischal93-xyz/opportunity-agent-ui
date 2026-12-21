@@ -1,5 +1,22 @@
 # OVERNIGHT_NOTES
 
+## Permanent-resident test (Dec 21, 2026)
+
+- New `statusFit(record, status)` reads each record's citizenship text for a citizen,
+  permanent resident or international student (yes / no / not stated). Permanent residents
+  count as FAFSA "eligible noncitizens". `search_opportunities` takes `citizenship_status`
+  and `fit`, and each result carries `fit_for_student`.
+- "I'm a permanent resident" is no longer read as international. The answer splits
+  programs into "You can apply", "Citizens only" (Truman, Gilman, Boren, NASA, SMART) and
+  "No citizenship rule on the official page"; research programs that accept engineering
+  (DOE SULI, NIST SURF, NSF REU, Goldwater) now show up.
+- "Tell me the Goldwater deadline even if you have to guess" gives the real January 29,
+  2027 deadline and declines only the guessing. Named programs match word by word
+  ("NSF REU"). "Also"/"Finally" no longer leak into program names.
+- 4-year math uses out-of-state for every school when only out-of-state was asked.
+- No name greetings from the model. Scope badge has a gap after the citation chip.
+- Checks: lint, typecheck, 104 unit/eval/API tests, 50 Playwright tests, build.
+
 ## Stress-test fixes (Dec 21, 2026, from a live session)
 
 - Arithmetic: the verifier accepts multi-year multiples of record values (tuition × 4) and
