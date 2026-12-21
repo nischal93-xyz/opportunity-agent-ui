@@ -90,13 +90,34 @@ describe("POST /api/resume/parse", () => {
 });
 
 describe("POST /api/chat", () => {
+  it("uses the browser's local date for days left, within one day of the server", async () => {
+    // Server clock: Dec 22, 03:30 UTC = Dec 21, 22:30 in New York.
+    const late = () => new Date("2026-12-22T03:30:00Z");
+    const h = createHandlers({ env: {}, now: late, tokenDelayMs: 0 });
+    const ask = (today?: string) =>
+      h.chat(post("/api/chat", { messages: [{ role: "user", content: "Gilman scholarship deadline" }], ...(today ? { today } : {}) }))
+        .then(readSse)
+        .then((ev) => ev.filter((e) => e.type === "token").map((e) => (e as { text: string }).text).join(""));
+    expect(await ask("2026-12-21")).toMatch(/January 5, 2027 \(15 days left\)/);
+    expect(await ask("2026-12-22")).toMatch(/January 5, 2027 \(14 days left\)/);
+    // A date more than a day off is ignored; the fallback zone (New York) is used.
+    expect(await ask("2027-03-01")).toMatch(/January 5, 2027 \(15 days left\)/);
+    expect(await ask()).toMatch(/January 5, 2027 \(15 days left\)/);
+  });
+
+  it("reports the remaining per-minute quota", async () => {
+    const r = await api().chat(post("/api/chat", { messages: [{ role: "user", content: "hi" }] }));
+    expect(Number(r.headers.get("x-ratelimit-remaining"))).toBeGreaterThanOrEqual(0);
+    await readSse(r);
+  });
+
   it("streams meta, tool, citations, tokens, verify and done", async () => {
     const r = await api().chat(post("/api/chat", { messages: [{ role: "user", content: "Compare UToledo and OSU for CS tuition" }] }));
     expect(r.headers.get("content-type")).toMatch(/text\/event-stream/);
     const ev = await readSse(r);
     expect(ev.map((e) => e.type)).toEqual(expect.arrayContaining(["meta", "tool", "citations", "token", "verify", "done"]));
     expect(ev[0]).toMatchObject({ type: "meta", mode: "demo" });
-    expect((ev[0] as { notice: string }).notice).toMatch(/GROQ_API_KEY/);
+    expect((ev[0] as { notice: string }).notice).toMatch(/no model key is set/);
     const text = ev.filter((e) => e.type === "token").map((e) => (e as { text: string }).text).join("");
     expect(text).toContain("[[U206084]]");
     expect(ev.find((e) => e.type === "verify")).toMatchObject({ ok: true });
@@ -159,5 +180,31 @@ describe("end-to-end over HTTP", () => {
     } finally {
       server.close();
     }
+  });
+});
+
+describe("SSE transport", () => {
+  it("sends heartbeats while waiting and stops pulling when the client goes away", async () => {
+    const { sseStream } = await import("../../src/server/http.ts");
+    let produced = 0;
+    async function* slow() {
+      for (;;) {
+        await new Promise((r) => setTimeout(r, 30));
+        produced++;
+        yield { type: "token", text: "x" };
+      }
+    }
+    const ctrl = new AbortController();
+    const res = sseStream(slow(), ctrl.signal, {}, 10);
+    const reader = res.body!.getReader();
+    const dec = new TextDecoder();
+    let seen = "";
+    while (!seen.includes("data: ")) seen += dec.decode((await reader.read()).value);
+    expect(seen).toContain(": ping");
+    ctrl.abort();
+    await reader.cancel();
+    const after = produced;
+    await new Promise((r) => setTimeout(r, 100));
+    expect(produced - after).toBeLessThanOrEqual(1);
   });
 });

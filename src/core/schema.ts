@@ -69,9 +69,12 @@ export const chatRequestSchema = z.object({
       state: z.string().max(40).optional(),
       international: z.boolean().optional(),
       first_gen: z.boolean().optional(),
+      school: z.string().max(120).optional(),
       resume: z.any().optional(),
     })
     .optional(),
+  /** The browser's local calendar date, so "days left" matches the user's day. */
+  today: isoDate.optional(),
 });
 
 export const universityQuerySchema = z.object({
@@ -91,6 +94,7 @@ export const opportunityQuerySchema = z.object({
   q: z.string().max(120).optional(),
   university: z.string().regex(/^U\d+$/).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
+  today: isoDate.optional(),
 });
 
 export const resumeParseSchema = z

@@ -331,3 +331,31 @@ Setup:
 - Copy: "first-generation" everywhere in UI and prompt text.
 - 6 new eval cases (scope split, own-awards-first, state program in and out of state,
   comparatives for two, superlatives for three). 68 tests.
+
+## Slice 4: dates, copy, streaming and accessibility
+
+- **UTC off-by-one fixed.** All date-only logic lives in `src/core/dates.ts` and never
+  calls `new Date("YYYY-MM-DD")`. The browser computes "today" from its local calendar
+  and sends it with each chat request; the server accepts it if it is within one day of
+  its UTC date (true for every real time zone) and otherwise uses America/New_York
+  (`APP_TIME_ZONE` to change). Before: at 10:30 pm in New York the live site said 14
+  days left for a January 5 deadline; now 15. `last_verified` and data-release dates
+  are formatted straight from the string.
+- Shortcut hints come from one helper: ⌘K / ⇧⌘O on macOS, Ctrl+K / Ctrl+Shift+O
+  elsewhere, in the header, sidebar and palette.
+- Fallback labels are calm and say what happened: "Grounded search: AI writing is off on
+  this server (no model key is set)...", "...the AI model is busy (rate limited)...",
+  "...the server didn't answer..." Each ends by saying the facts and sources are the same.
+- Streaming hardening: SSE heartbeat comment every 15s; the server stops pulling from
+  the model when the client disconnects; `x-ratelimit-remaining` on chat responses;
+  the client falls back to in-browser search if the connection drops before any text,
+  and shows "The connection dropped before the answer finished" if it drops mid-answer
+  (before, the answer just stopped). `profile.school` was silently stripped by the zod
+  schema; now accepted.
+- Accessibility: axe-core (WCAG 2 A/AA) on home, Explorer (universities and
+  scholarships) and a chat answer, light and dark: two real issues found and fixed
+  (keyboard hints on muted surfaces were 4.39:1, now on `bg-background`; Explorer tab
+  triggers pointed `aria-controls` at missing panels, now real `TabsContent`). Zero
+  violations after. Focus traps, Esc and focus return come from Radix Dialog/Sheet.
+- Tests: 75 (new: date helpers incl. DST and Kathmandu, client-date handling in the
+  chat API, rate-limit header, SSE heartbeat and disconnect).

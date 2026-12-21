@@ -38,3 +38,14 @@ export function daysBetween(fromIso: string, toIso: string): number {
   const b = parseIsoDate(toIso);
   return Math.round((Date.UTC(b.y, b.m - 1, b.d) - Date.UTC(a.y, a.m - 1, a.d)) / 86_400_000);
 }
+
+/**
+ * The date to compute "days left" from on a server. A browser sends its local date;
+ * we accept it if it is within one day of the server's UTC date (every real time zone
+ * is), otherwise fall back to the date in `fallbackZone`.
+ */
+export function resolveToday(clientDate: string | undefined, now: Date = new Date(), fallbackZone = "America/New_York"): string {
+  const utc = isoDateInZone("UTC", now);
+  if (clientDate && ISO.test(clientDate) && Math.abs(daysBetween(utc, clientDate)) <= 1) return clientDate;
+  return isoDateInZone(fallbackZone, now);
+}

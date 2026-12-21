@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { opportunityCitation, universityCitation, type Citation } from "../../core/citations.ts";
 import { longDate } from "../../core/dates.ts";
 import { requiresUsStatus } from "../../core/opportunities.ts";
@@ -77,14 +77,18 @@ export default function Explorer({ data, tab, params, today, onTab, onOpen, onBa
             <TabsTrigger key={t} value={t} className="flex-1 sm:flex-none">{TAB_LABEL[t]}</TabsTrigger>
           ))}
         </TabsList>
+        {EXPLORE_TABS.map((t) => (
+          <TabsContent key={t} value={t}>
+            {t !== tab ? null : !data ? (
+              <div className="mt-4 space-y-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}</div>
+            ) : t === "universities" ? (
+              <UniversityTable data={data} params={params} onOpen={onOpen} />
+            ) : (
+              <OpportunityList data={data} type={TAB_TYPE[t]} params={params} today={today} onOpen={onOpen} />
+            )}
+          </TabsContent>
+        ))}
       </Tabs>
-      {!data ? (
-        <div className="mt-6 space-y-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}</div>
-      ) : tab === "universities" ? (
-        <UniversityTable data={data} params={params} onOpen={onOpen} />
-      ) : (
-        <OpportunityList data={data} type={TAB_TYPE[tab]} params={params} today={today} onOpen={onOpen} />
-      )}
     </div>
   );
 }

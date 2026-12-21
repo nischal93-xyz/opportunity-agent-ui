@@ -1,6 +1,7 @@
 import { streamDemoAgent } from "../../core/agent/demo-agent.ts";
 import type { ChatEvent, ChatProfile, ChatTurn } from "../../core/agent/events.ts";
-import { isoToday, OpportunityIndex } from "../../core/opportunities.ts";
+import { localIsoDate } from "../../core/dates.ts";
+import { OpportunityIndex } from "../../core/opportunities.ts";
 import { parseResumeText, type ResumeProfile } from "../../core/resume.ts";
 import type { OpportunityDataset, UniversityDataset } from "../../core/types.ts";
 import { UniversityIndex } from "../../core/universities.ts";
@@ -64,7 +65,7 @@ async function* parseSse(res: Response, signal: AbortSignal): AsyncGenerator<Cha
 async function* localStream(messages: ChatTurn[], profile: ChatProfile | undefined, notice?: string): AsyncGenerator<ChatEvent> {
   const d = await loadLocal();
   yield* streamDemoAgent(
-    { ...d, today: isoToday(), profile: { international: profile?.international, state: profile?.state, resume: profile?.resume, school: profile?.school } },
+    { ...d, today: localIsoDate(), profile: { international: profile?.international, state: profile?.state, resume: profile?.resume, school: profile?.school } },
     messages, profile, { tokenDelayMs: 14 }, notice,
   );
 }
@@ -73,7 +74,7 @@ export async function* chatStream(
   backend: Backend, messages: ChatTurn[], profile: ChatProfile | undefined, signal: AbortSignal,
 ): AsyncGenerator<ChatEvent> {
   if (backend.kind === "local") {
-    yield* localStream(messages, profile, "Running in your browser: answers come from the built-in grounded search over the same verified data.");
+    yield* localStream(messages, profile, "Grounded search in your browser: no server is reachable here, so this answer was assembled from the same verified records bundled with the page.");
     return;
   }
   let res: Response;
@@ -81,17 +82,17 @@ export async function* chatStream(
     res = await fetch(apiUrl("chat"), {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ messages, profile }),
+      body: JSON.stringify({ messages, profile, today: localIsoDate() }),
       signal,
     });
   } catch (e) {
     if (signal.aborted) return;
     void e;
-    yield* localStream(messages, profile, "The server didn't answer, so this reply was built in your browser from the same verified data.");
+    yield* localStream(messages, profile, "Grounded search in your browser: the server didn't answer, so this reply was assembled from the same verified records bundled with the page.");
     return;
   }
   if (res.status === 429) {
-    yield* localStream(messages, profile, "You're sending messages quickly, so this reply was built in your browser from the same verified data.");
+    yield* localStream(messages, profile, "Grounded search in your browser: you've hit the per-minute limit on the server, so this reply was assembled from the same verified records bundled with the page.");
     return;
   }
   if (!res.ok || !(res.headers.get("content-type") ?? "").includes("event-stream")) {
@@ -102,13 +103,32 @@ export async function* chatStream(
       /* not json */
     }
     if (res.status >= 500 || res.status === 404) {
-      yield* localStream(messages, profile, "The server had a problem, so this reply was built in your browser from the same verified data.");
+      yield* localStream(messages, profile, "Grounded search in your browser: the server had a problem, so this reply was assembled from the same verified records bundled with the page.");
       return;
     }
     yield { type: "error", code: "http", message: msg };
     return;
   }
-  yield* parseSse(res, signal);
+  // Stream the server's answer. If the connection breaks before any text arrived, answer
+  // from the browser instead; if it breaks mid-answer, say so rather than stopping silently.
+  let gotText = false;
+  let finished = false;
+  try {
+    for await (const e of parseSse(res, signal)) {
+      if (e.type === "token") gotText = true;
+      if (e.type === "done" || e.type === "error") finished = true;
+      yield e;
+    }
+  } catch {
+    if (signal.aborted) return;
+    if (!gotText) {
+      yield* localStream(messages, profile, "Grounded search in your browser: the connection to the server dropped, so this reply was assembled from the same verified records bundled with the page.");
+      return;
+    }
+  }
+  if (!finished && !signal.aborted) {
+    yield { type: "error", code: "stream_cut", message: "The connection dropped before the answer finished. Try again." };
+  }
 }
 
 export async function parseResumeFile(file: File, backend: Backend): Promise<ResumeProfile> {

@@ -91,8 +91,8 @@ export async function* streamLlmAgent(
       // Nothing streamed yet: answer from the demo agent instead of failing.
       const status = (err as { statusCode?: number })?.statusCode;
       const notice = status === 429
-        ? "The AI model is rate limited right now, so this answer comes from the built-in grounded search."
-        : "The AI model is unavailable right now, so this answer comes from the built-in grounded search.";
+        ? "Grounded search: the AI model is busy (rate limited) right now, so this answer was assembled straight from the verified records. The facts and sources are the same."
+        : "Grounded search: the AI model didn't respond, so this answer was assembled straight from the verified records. The facts and sources are the same.";
       yield* streamDemoAgent(ctx, messages, profile, {}, notice);
       return;
     }

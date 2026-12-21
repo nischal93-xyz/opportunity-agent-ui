@@ -1,19 +1,21 @@
+import { daysBetween, localIsoDate } from "./dates.ts";
 import { normalise, tokens } from "./text.ts";
 import type {
   Opportunity, OpportunityDataset, OpportunityStatus, OpportunityType, OpportunityWithStatus,
 } from "./types.ts";
 
 export const CLOSING_SOON_DAYS = 14;
-const DAY = 86_400_000;
 
-/** Today's date in UTC as YYYY-MM-DD. Pass `today` everywhere so tests are deterministic. */
+/**
+ * Today's calendar date. In a browser this is the user's local date. On a server it is
+ * the server's local date (UTC on Vercel), so request handlers prefer the client's date
+ * (see `resolveToday`).
+ */
 export function isoToday(now = new Date()): string {
-  return now.toISOString().slice(0, 10);
+  return localIsoDate(now);
 }
 
-export function daysBetween(fromIso: string, toIso: string): number {
-  return Math.round((Date.parse(`${toIso}T00:00:00Z`) - Date.parse(`${fromIso}T00:00:00Z`)) / DAY);
-}
+export { daysBetween };
 
 export function statusOf(o: Opportunity, today: string): { status: OpportunityStatus; days_left: number | null } {
   if (!o.deadline) return { status: "unannounced", days_left: null };

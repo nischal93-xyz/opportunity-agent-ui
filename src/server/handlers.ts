@@ -4,13 +4,15 @@ import type { ChatEvent, ChatProfile } from "../core/agent/events.ts";
 import { streamLlmAgent, type AnyModel } from "../core/agent/llm-agent.ts";
 import { opportunityCitation, universityCitation } from "../core/citations.ts";
 import { makeContext } from "../core/context.ts";
-import { isoToday } from "../core/opportunities.ts";
+import { resolveToday } from "../core/dates.ts";
 import { parseResumeText } from "../core/resume.ts";
 import { chatRequestSchema, opportunityQuerySchema, resumeParseSchema, universityQuerySchema } from "../core/schema.ts";
 import { clientIp, error, json, RateLimiter, readJson, sseStream } from "./http.ts";
 import { pdfToText } from "./pdf.ts";
 
 export const DEFAULT_MODEL = "llama-3.3-70b-versatile";
+export const DEMO_NOTICE =
+  "Grounded search: AI writing is off on this server (no model key is set), so this answer was assembled straight from the verified records. The facts and sources are the same.";
 
 export interface HandlerOptions {
   env?: Record<string, string | undefined>;
@@ -25,7 +27,7 @@ const zodMessage = (e: { issues: { path: PropertyKey[]; message: string }[] }) =
 
 export function createHandlers(opts: HandlerOptions = {}) {
   const env = opts.env ?? (typeof process !== "undefined" ? process.env : {});
-  const today = () => isoToday(opts.now?.() ?? new Date());
+  const today = (client?: string) => resolveToday(client, opts.now?.() ?? new Date(), env.APP_TIME_ZONE || "America/New_York");
   const chatLimiter = new RateLimiter(Number(env.CHAT_RATE_LIMIT ?? 20), 60_000);
   const readLimiter = new RateLimiter(120, 60_000);
   const modelId = env.GROQ_MODEL || DEFAULT_MODEL;
@@ -76,7 +78,7 @@ export function createHandlers(opts: HandlerOptions = {}) {
       const params = Object.fromEntries(new URL(req.url).searchParams);
       const q = opportunityQuerySchema.safeParse(params);
       if (!q.success) return error("bad_request", zodMessage(q.error));
-      const ctx = makeContext(today());
+      const ctx = makeContext(today(q.data.today));
       const r = ctx.opps.search({ type: q.data.type, upcoming: q.data.upcoming, q: q.data.q, university: q.data.university, include_expired: !q.data.upcoming, limit: q.data.limit }, ctx.today);
       return json({ total: r.total, today: ctx.today, results: r.results, citations: r.results.map(opportunityCitation) });
     },
@@ -107,15 +109,16 @@ export function createHandlers(opts: HandlerOptions = {}) {
 
     async chat(req: Request): Promise<Response> {
       if (req.method !== "POST") return error("method_not_allowed", "Use POST");
-      const block = limited(chatLimiter, req);
-      if (block) return block;
+      const rl = chatLimiter.check(clientIp(req));
+      if (!rl.ok) return error("rate_limited", `Too many requests. Try again in ${rl.retryAfter}s.`, { "retry-after": String(rl.retryAfter) });
+      const remaining = rl.remaining;
       const body = await readJson(req, 200_000);
       if (!body.ok) return body.res;
       const p = chatRequestSchema.safeParse(body.body);
       if (!p.success) return error("bad_request", zodMessage(p.error));
       if (p.data.messages.at(-1)?.role !== "user") return error("bad_request", "messages: the last message must come from the user");
       const profile = p.data.profile as ChatProfile | undefined;
-      const ctx = makeContext(today(), {
+      const ctx = makeContext(today(p.data.today), {
         international: profile?.international, state: profile?.state, resume: profile?.resume, school: profile?.school,
       });
       let events: AsyncGenerator<ChatEvent>;
@@ -124,9 +127,9 @@ export function createHandlers(opts: HandlerOptions = {}) {
         events = streamLlmAgent(ctx, p.data.messages, profile, { model, modelId });
       } else {
         events = streamDemoAgent(ctx, p.data.messages, profile, { tokenDelayMs: opts.tokenDelayMs ?? 12 },
-          "Demo mode: no GROQ_API_KEY is configured, so answers come from the built-in grounded search.");
+          DEMO_NOTICE);
       }
-      return sseStream(events, req.signal);
+      return sseStream(events, req.signal, { "x-ratelimit-remaining": String(remaining) });
     },
   };
 }

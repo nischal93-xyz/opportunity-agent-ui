@@ -72,20 +72,47 @@ export async function readJson(req: Request, maxBytes: number): Promise<{ ok: tr
   }
 }
 
-export function sseStream(events: AsyncIterable<unknown>, signal?: AbortSignal): Response {
+/**
+ * Server-sent events from an async iterable. Sends a comment heartbeat every 15s so
+ * proxies keep the connection open, stops pulling events when the client disconnects,
+ * and turns a thrown error into a final `error` event instead of a broken stream.
+ */
+export function sseStream(events: AsyncIterable<unknown>, signal?: AbortSignal, headers: Record<string, string> = {}, heartbeatMs = 15_000): Response {
   const enc = new TextEncoder();
+  const it = events[Symbol.asyncIterator]();
+  let beat: ReturnType<typeof setInterval> | undefined;
+  let closed = false;
+  const stop = () => {
+    closed = true;
+    if (beat) clearInterval(beat);
+    void it.return?.();
+  };
   const body = new ReadableStream<Uint8Array>({
-    async start(controller) {
-      try {
-        for await (const e of events) {
-          if (signal?.aborted) break;
-          controller.enqueue(enc.encode(`data: ${JSON.stringify(e)}\n\n`));
+    start(controller) {
+      beat = setInterval(() => {
+        if (!closed) controller.enqueue(enc.encode(": ping\n\n"));
+      }, heartbeatMs);
+      signal?.addEventListener("abort", stop, { once: true });
+      void (async () => {
+        try {
+          while (!closed) {
+            const { value, done } = await it.next();
+            if (done || closed) break;
+            controller.enqueue(enc.encode(`data: ${JSON.stringify(value)}\n\n`));
+          }
+        } catch {
+          if (!closed) controller.enqueue(enc.encode(`data: ${JSON.stringify({ type: "error", code: "internal", message: "Something went wrong while answering. Try again." })}\n\n`));
+        } finally {
+          if (beat) clearInterval(beat);
+          if (!closed) {
+            closed = true;
+            controller.close();
+          }
         }
-      } catch {
-        controller.enqueue(enc.encode(`data: ${JSON.stringify({ type: "error", code: "internal", message: "Something went wrong while answering." })}\n\n`));
-      } finally {
-        controller.close();
-      }
+      })();
+    },
+    cancel() {
+      stop();
     },
   });
   return new Response(body, {
@@ -94,6 +121,7 @@ export function sseStream(events: AsyncIterable<unknown>, signal?: AbortSignal):
       "cache-control": "no-cache, no-transform",
       connection: "keep-alive",
       "x-accel-buffering": "no",
+      ...headers,
     },
   });
 }
